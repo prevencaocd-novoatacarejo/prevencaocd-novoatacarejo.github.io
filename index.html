@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prevenção de Perdas - Painel de Auditorias</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+  <style>
+    :root {
+      --bg-main: #111317;
+      --bg-card: #181b20;
+      --bg-card-alt: #1f232a;
+      --border: #2c313a;
+      --text-main: #f3f4f6;
+      --text-muted: #9ca3af;
+      --accent-red: #e11d24;
+      --accent-blue: #0077c8;
+      --accent-cyan: #38bdf8;
+      --accent-amber: #f59e0b;
+      --accent-green: #10b981;
+      --accent-slate: #64748b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+    body { background: var(--bg-main); color: var(--text-main); min-height: 100vh; padding: 0 0 48px; }
+
+    /* HUB INICIAL COM VÍDEO */
+    #home-hub {
+      position: fixed; inset: 0; z-index: 300;
+      display: flex; flex-direction: column; justify-content: space-between;
+      background: #0b0d11; overflow-y: auto;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
+    }
+    #home-hub.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .hub-bg-video {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; z-index: 0; filter: brightness(0.45) contrast(1.05);
+    }
+    .hub-overlay {
+      position: fixed; inset: 0; z-index: 1;
+      background: linear-gradient(180deg, rgba(11,13,17,0.78) 0%, rgba(15,17,21,0.72) 50%, rgba(11,13,17,0.9) 100%);
+    }
+    .hub-topbar, .hub-center, .hub-footer { position: relative; z-index: 2; }
+    .hub-topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 16px 28px; border-bottom: 1px solid rgba(255,255,255,0.08);
+      background: rgba(11,13,17,0.55); flex-wrap: wrap; gap: 12px;
+    }
+    .hub-center { max-width: 1120px; width: 100%; margin: auto; padding: 32px 24px; text-align: center; }
+    .hub-kicker { font-size: 13px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--accent-red); margin-bottom: 8px; }
+    .hub-title { font-size: clamp(30px, 5vw, 48px); font-weight: 800; color: #fff; }
+    .hub-subtitle { font-size: 16px; color: var(--accent-cyan); margin: 6px 0 16px; }
+    .hub-badge {
+      display: inline-block; padding: 7px 18px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      letter-spacing: 1.2px; text-transform: uppercase; background: rgba(225,29,36,0.16);
+      border: 1px solid rgba(225,29,36,0.5); margin-bottom: 24px;
+    }
+    .hub-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+    @media (max-width: 960px) { .hub-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 540px) { .hub-grid { grid-template-columns: 1fr; } }
+    .module-card {
+      position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px;
+      padding: 22px 16px; border-radius: 14px; background: rgba(24,27,32,0.82);
+      border: 1px solid rgba(255,255,255,0.12); color: #fff; cursor: pointer;
+      backdrop-filter: blur(8px); transition: transform 0.18s ease, border-color 0.18s ease;
+    }
+    .module-card:hover { transform: translateY(-4px); border-color: var(--accent-red); }
+    .module-card-icon { font-size: 26px; }
+    .module-card-title { font-size: 16px; font-weight: 700; }
+    .module-card-desc { font-size: 12px; color: var(--text-muted); }
+    .module-tag {
+      position: absolute; top: 10px; right: 10px; font-size: 10px; font-weight: 700;
+      padding: 2px 7px; border-radius: 999px; background: rgba(56,189,248,0.18); color: var(--accent-cyan);
+    }
+    .hub-footer {
+      display: flex; justify-content: space-between; padding: 14px 28px;
+      font-size: 12px; color: var(--text-muted); border-top: 1px solid rgba(255,255,255,0.08);
+      background: rgba(11,13,17,0.65);
+    }
+
+    /* TOPBAR INTERNO SEM ABAS */
+    #app-shell { display: none; padding: 18px 24px 0; }
+    #app-shell.active { display: block; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 18px; flex-wrap: wrap; gap: 12px;
+    }
+    .brand-group { display: flex; align-items: center; gap: 14px; }
+    .brand-logo { width: 100px; height: 70px; object-fit: contain; flex-shrink: 0; }
+    .brand-title { font-size: 15px; font-weight: 700; letter-spacing: 1.5px; color: #cbd5e1; text-transform: uppercase; }
+    .brand-title span { font-weight: 400; color: #94a3b8; font-size: 12px; }
+    .btn-back-hub {
+      background: var(--bg-card-alt); color: #fff; border: 1px solid var(--border);
+      padding: 9px 14px; border-radius: 6px; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .btn-back-hub:hover { border-color: var(--accent-cyan); }
+    .active-module-badge {
+      background: var(--accent-red); color: #fff; padding: 6px 12px;
+      border-radius: 6px; font-size: 12px; font-weight: 700; text-transform: uppercase;
+    }
+
+    .nav-wrapper { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+    .top-update-row { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+    .top-update-badge { font-size: 11px; color: var(--text-muted); text-align: right; }
+    .top-update-badge strong { color: var(--accent-cyan); font-weight: 600; }
+    .btn-refresh-top {
+      background: #1f232a; color: var(--accent-cyan); border: 1px solid #334155;
+      padding: 3px 9px; border-radius: 5px; font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+
+    .tab-section { display: none; animation: fadeIn 0.2s ease; }
+    .tab-section.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .section-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+    .section-header h1 { font-size: 22px; font-weight: 700; letter-spacing: 0.4px; }
+    .sub-section-divider {
+      margin: 32px 0 18px; padding-top: 22px; border-top: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+    }
+    .sub-section-divider h2 { font-size: 17px; font-weight: 700; color: var(--accent-cyan); text-transform: uppercase; letter-spacing: 0.6px; }
+    .filters-bar {
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px;
+      background: var(--bg-card); border: 1px solid var(--border); padding: 12px 14px; border-radius: 8px;
+    }
+    .filter-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted); }
+    .filter-item label { font-weight: 600; color: #d1d5db; }
+    select, input[type="date"], input[type="text"] {
+      background: #111317; color: var(--text-main); border: 1px solid var(--border);
+      padding: 6px 10px; border-radius: 5px; font-size: 12px; outline: none;
+    }
+    .btn-clear { background: #262b34; color: #e5e7eb; border: 1px solid #374151; padding: 6px 12px; border-radius: 5px; font-size: 12px; cursor: pointer; }
+    .kpi-grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .kpi-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .kpi-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; justify-content: center; }
+    .kpi-card { text-align: center; min-height: 92px; }
+    .kpi-label { font-size: 12px; color: #d1d5db; margin-bottom: 8px; font-weight: 500; }
+    .kpi-value { font-size: 23px; font-weight: 700; color: #ffffff; }
+    .kpi-sub { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+    .kpi-warn { color: #fbbf24 !important; }
+    .kpi-pos { color: #34d399 !important; }
+    .kpi-neg { color: #f87171 !important; }
+    .split-60-40 { display: grid; grid-template-columns: 1.35fr 1fr; gap: 16px; margin-bottom: 18px; }
+    .split-50-50 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 18px; }
+    .grid-3-blocks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 18px; }
+    @media (max-width: 1024px) { .split-60-40, .split-50-50, .grid-3-blocks, .kpi-grid-3 { grid-template-columns: 1fr; } }
+    .panel-title { font-size: 13px; font-weight: 700; color: #e5e7eb; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .chart-sort-select { background: #111317; color: #cbd5e1; border: 1px solid #334155; padding: 2px 6px; border-radius: 5px; font-size: 10px; font-weight: 600; cursor: pointer; margin-left: auto; }
+    .chart-box { position: relative; height: 270px; width: 100%; }
+    .chart-box-sm { position: relative; height: 235px; width: 100%; }
+    .table-wrap { overflow-x: auto; max-height: 360px; border-radius: 8px; border: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    thead th { position: sticky; top: 0; background: #1d2128; color: #e5e7eb; text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); font-weight: 700; white-space: nowrap; cursor: pointer; }
+    thead th.num { text-align: right; }
+    tbody td { padding: 7px 10px; border-bottom: 1px solid #232730; color: #d1d5db; white-space: nowrap; }
+    tfoot td { position: sticky; bottom: 0; background: #1a1e25; color: var(--accent-cyan); font-weight: 700; padding: 8px 10px; border-top: 1px solid var(--border); }
+    .num { text-align: right; }
+    .badge-sobra { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.4); padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; }
+    .badge-falta { background: rgba(225, 29, 36, 0.18); color: #fca5a5; border: 1px solid rgba(225, 29, 36, 0.45); padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; }
+    .badge-sem-cad { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.5); padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; margin-left: 6px; }
+    .config-banner { background: #1e293b; border: 1px solid #334155; color: #e2e8f0; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .footer-bar { margin-top: 32px; padding-top: 14px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); }
+    .multi-select { position: relative; display: inline-block; }
+    .multi-select-btn { background: #111317; color: var(--text-main); border: 1px solid var(--border); padding: 6px 10px; border-radius: 5px; font-size: 12px; cursor: pointer; min-width: 175px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .multi-select-menu { display: none; position: absolute; top: calc(100% + 4px); left: 0; z-index: 90; min-width: 240px; max-height: 260px; overflow-y: auto; background: #181b20; border: 1px solid #374151; border-radius: 7px; padding: 6px; }
+    .multi-select.open .multi-select-menu { display: block; }
+    .multi-select-option { display: flex; align-items: center; gap: 8px; padding: 5px 8px; font-size: 12px; color: #e5e7eb; cursor: pointer; }
+    .multi-select-actions { display: flex; justify-content: space-between; padding: 4px 6px 6px; border-bottom: 1px solid #2c313a; margin-bottom: 4px; font-size: 11px; }
+    .multi-select-actions button { background: none; border: none; color: var(--accent-cyan); cursor: pointer; font-weight: 600; }
+    .crossfilter-bar { display: none; align-items: center; gap: 8px; flex-wrap: wrap; background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.35); padding: 8px 14px; border-radius: 8px; margin-bottom: 14px; font-size: 12px; }
+    .crossfilter-bar.active { display: flex; }
+    .cf-chip { background: #1f2937; color: #e0f2fe; border: 1px solid #38bdf8; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <!-- HUB INICIAL (CAPA COM VÍDEO) -->
+  <section id="home-hub">
+    <video class="hub-bg-video" autoplay loop muted playsinline preload="metadata">
+      <source src="fundo-doca.mp4" type="video/mp4" />
+    </video>
+    <div class="hub-overlay"></div>
+
+    <header class="hub-topbar">
+      <div class="brand-group">
+        <img src="logo-novo.png" alt="Novo Atacarejo" class="brand-logo" onerror="this.onerror=null; this.src='https://webmail.novoatacarejo.com/?_task=login&_action=plugin.logo&_user=';" />
+        <div style="width:1px;height:44px;background:rgba(255,255,255,0.2);"></div>
+        <div>
+          <div class="brand-title">PREVENÇÃO <span>DE PERDAS</span></div>
+          <div style="font-size:11px;color:#9ca3af;">Painel Integrado de Auditorias &amp; Devoluções</div>
+        </div>
+      </div>
+      <div class="top-update-badge" id="hubUpdateText">Atualizado em: <strong>--/--/---- --:--</strong></div>
+    </header>
+
+    <main class="hub-center">
+      <div class="hub-kicker">Novo Atacarejo</div>
+      <h1 class="hub-title">PREVENÇÃO DE PERDAS</h1>
+      <div class="hub-subtitle">Painel Integrado de Auditorias &amp; Devoluções</div>
+      <div class="hub-badge">Selecione um módulo para acessar</div>
+
+      <div class="hub-grid">
+        <button type="button" class="module-card" onclick="openModule('devolucoes', 'MÓDULO: DEVOLUÇÕES')"><div class="module-card-icon">⇄</div><div class="module-card-title">Devoluções</div><div class="module-card-desc">Ocorrências e faturamento</div></button>
+        <button type="button" class="module-card" onclick="openModule('externa', 'MÓDULO: AUD. EXTERNA')"><div class="module-card-icon">🚚</div><div class="module-card-title">Aud. Externa</div><div class="module-card-desc">Cargas de venda externa</div></button>
+        <button type="button" class="module-card" onclick="openModule('loja', 'MÓDULO: AUD. LOJA')"><div class="module-card-icon">🏬</div><div class="module-card-title">Aud. Loja</div><div class="module-card-desc">Auditoria em docas</div></button>
+        <button type="button" class="module-card" onclick="openModule('aereo', 'MÓDULO: AUD. AÉREO')"><div class="module-card-icon">📦</div><div class="module-card-title">Aud. Aéreo</div><div class="module-card-desc">Aéreo WMS e sobras/faltas</div></button>
+        <button type="button" class="module-card" onclick="openModule('recebimento', 'MÓDULO: RECEBIMENTO')"><div class="module-card-icon">📋</div><div class="module-card-title">Aud. Recebimento</div><div class="module-card-desc">Conferência de entradas</div></button>
+        <button type="button" class="module-card" onclick="openModule('aleatoria', 'MÓDULO: AUD. ALEATÓRIA')"><div class="module-card-icon">🔍</div><div class="module-card-title">Aud. Aleatória</div><div class="module-card-desc">Acuracidade 100% aleatória</div></button>
+        <button type="button" class="module-card" onclick="openModule('validade', 'MÓDULO: VALIDADE')"><div class="module-card-icon">📅</div><div class="module-card-title">Validade</div><div class="module-card-desc">Endereços e vencidos</div></button>
+        <button type="button" class="module-card" onclick="openModule('semgiro', 'MÓDULO: SEM GIRO 90D')"><span class="module-tag">90d</span><div class="module-card-icon">⏳</div><div class="module-card-title">Sem Giro 90d</div><div class="module-card-desc">Itens parados no estoque</div></button>
+      </div>
+    </main>
+
+    <footer class="hub-footer">
+      <span>Elaborado por: Jobson Melo — Prevenção de Perdas</span>
+      <span>Centro de Distribuição • Controle Operacional</span>
+    </footer>
+  </section>
+
+  <!-- PAINEL INTERNO (SEM ABAS) -->
+  <div id="app-shell">
+    <header class="topbar">
+      <div class="brand-group">
+        <button type="button" class="btn-back-hub" onclick="backToHub()">← Voltar ao Menu</button>
+        <img src="logo-novo.png" alt="Novo Atacarejo" class="brand-logo" onerror="this.onerror=null; this.src='https://webmail.novoatacarejo.com/?_task=login&_action=plugin.logo&_user=';" />
+        <span id="activeModuleBadge" class="active-module-badge">MÓDULO: DEVOLUÇÕES</span>
+      </div>
+      <div class="nav-wrapper">
+        <div class="top-update-row">
+          <div class="top-update-badge" id="lastUpdateText">Atualizado em: <strong>--/--/---- --:--</strong></div>
+          <button class="btn-refresh-top" id="btnRefreshTop" onclick="loadAllData(true)">&#x21bb; Atualizar</button>
+        </div>
+      </div>
+    </header>
+
+    <div id="apiAlert" class="config-banner" style="display:none;">
+      <span id="apiAlertText">Carregando dados da planilha...</span>
+      <button class="btn-clear" onclick="loadAllData(true)">Sincronizar agora</button>
+    </div>
+
+    <!-- ABA 1: DEVOLUÇÕES -->
+    <section id="tab-devolucoes" class="tab-section active">
+      <div class="section-header"><h1>OCORRÊNCIAS DE DEVOLUÇÕES</h1></div>
+      <div class="filters-bar">
+        <div class="filter-item"><label>Filial:</label><select id="devFilial" onchange="renderDevolucoes()"><option value="">Todos</option></select></div>
+        <div class="filter-item"><label>Bloco:</label><select id="devBloco" onchange="renderDevolucoes()"><option value="">Todos</option></select></div>
+        <div class="filter-item"><label>Período:</label><input type="date" id="devStart" onchange="renderDevolucoes()" /><span>até</span><input type="date" id="devEnd" onchange="renderDevolucoes()" /></div>
+        <div class="filter-item"><label>Tipos de ocorrências:</label><div class="multi-select" id="devTipoMulti"><button type="button" class="multi-select-btn" id="devTipoBtn" onclick="toggleMultiSelect('devTipoMulti', event)"><span id="devTipoLabel">Todos</span><span>&#9662;</span></button><div class="multi-select-menu" id="devTipoMenu" onclick="event.stopPropagation()"></div></div></div>
+        <div class="filter-item"><label>Transportadora:</label><select id="devTransp" onchange="renderDevolucoes()"><option value="">Todos</option></select></div>
+        <div class="filter-item"><label>Status:</label><select id="devStatus" onchange="renderDevolucoes()"><option value="">Todos</option></select></div>
+        <button class="btn-clear" onclick="resetDevFilters()">Limpar Filtros</button>
+      </div>
+      <div id="crossFilterBar-devolucoes" class="crossfilter-bar"><strong style="color:var(--accent-cyan);">Filtro interativo (Devoluções):</strong><div id="crossFilterChips-devolucoes"></div><button type="button" class="btn-clear" onclick="clearTabFilters('devolucoes')">Limpar</button></div>
+      <div class="split-60-40">
+        <div class="kpi-grid-3">
+          <div class="card kpi-card"><div class="kpi-label">Qtd. de ocorrências</div><div class="kpi-value" id="devKpiQtd">0</div></div>
+          <div class="card kpi-card"><div class="kpi-label">Valor total analisado</div><div class="kpi-value" id="devKpiTotal">R$ 0,00</div></div>
+          <div class="card kpi-card"><div class="kpi-label">Ocorrências por falta</div><div class="kpi-value" id="devKpiFalta">R$ 0,00</div></div>
+          <div class="card kpi-card"><div class="kpi-label">Ocorrências por sobra</div><div class="kpi-value" id="devKpiSobra">R$ 0,00</div></div>
+          <div class="card kpi-card"><div class="kpi-label">Ocorrências por avaria</div><div class="kpi-value" id="devKpiAvaria">R$ 0,00</div></div>
+          <div class="card kpi-card"><div class="kpi-label">Ocorrências por qualidade/vencido</div><div class="kpi-value" id="devKpiQualidade">R$ 0,00</div></div>
+          <div class="card kpi-card"><div class="kpi-label">Vlr a descontar transportadora</div><div class="kpi-value" id="devKpiDescTransp">R$ 0,00</div></div>
+          <div class="card kpi-card"><div class="kpi-label">Vlr faturado para transportadora</div><div class="kpi-value" id="devKpiFatTransp">R$ 0,00</div></div>
+          <div class="card kpi-card"><div class="kpi-label">Vlr pendente de faturamento</div><div class="kpi-value" id="devKpiPendFat">R$ 0,00</div></div>
+          <div class="card kpi-card"><div class="kpi-label">Vlr erros CD</div><div class="kpi-value" id="devKpiErroCd">R$ 0,00</div></div>
+          <div class="card kpi-card"><div class="kpi-label">% Erros do CD</div><div class="kpi-value" id="devKpiPctCd">0,00%</div></div>
+          <div class="card kpi-card"><div class="kpi-label">% Erros transportadora</div><div class="kpi-value" id="devKpiPctTransp">0,00%</div></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:14px;">
+          <div class="card"><div class="panel-title"><span>Tipos de ocorrências</span><span id="devDonutTotal" style="color:var(--accent-cyan);">Total: 0</span></div><div class="chart-box-sm"><canvas id="chartDevTipos"></canvas></div></div>
+          <div class="card"><div class="panel-title"><span>Análises pendentes</span><span id="devPendCount" style="color:var(--accent-amber);">0 em análise</span></div><div class="table-wrap" style="max-height:175px;"><table><thead><tr><th>Data</th><th>Motivo</th><th class="num">Qtd.</th><th class="num">Valor Total</th></tr></thead><tbody id="tblDevPendentes"></tbody></table></div></div>
+        </div>
+      </div>
+      <div class="sub-section-divider"><div><h2>Detalhe por Motorista &amp; Evolução Mensal</h2></div><div class="filter-item"><label>Nome do motorista:</label><select id="devMotorista" onchange="renderDevolucoes()"><option value="">Todos</option></select></div></div>
+      <div class="split-50-50">
+        <div class="card"><div class="panel-title">VALORES TOTAL (R$)</div><div class="chart-box-sm"><canvas id="chartDevMotValor"></canvas></div></div>
+        <div class="card"><div class="panel-title">QUANTIDADES TOTAL</div><div class="chart-box-sm"><canvas id="chartDevMotQtd"></canvas></div></div>
+      </div>
+      <div class="card" style="margin-bottom:18px;"><div class="table-wrap"><table><thead><tr><th>DATA</th><th>CARGA</th><th>NOME DO MOTORISTA</th><th>DESCRIÇÃO</th><th class="num">QUANTIDADE</th><th class="num">VLR TOTAL</th></tr></thead><tbody id="tblDevMotoristas"></tbody><tfoot id="tfootDevMotoristas"></tfoot></table></div></div>
+      <div class="sub-section-divider"><div><h2>Detalhe por Produto — Responsabilidade</h2></div><div class="filter-item"><label>Produto:</label><select id="devProduto" onchange="renderDevolucoes()"><option value="">Todos</option></select></div></div>
+      <div class="card" style="margin-bottom:14px;"><div class="panel-title"><span style="color:#fca5a5;">FATURAR TRANSPORTADORA</span></div><div class="table-wrap"><table><thead><tr><th>DATA</th><th>MÊS</th><th>MOTIVO</th><th>RESPONSABILIDADE</th><th>DESCRIÇÃO</th><th class="num">QTD</th><th class="num">VLR TOTAL</th><th>MOTORISTA</th><th>AUDITOR</th></tr></thead><tbody id="tblDevProdTransp"></tbody><tfoot id="tfootDevProdTransp"></tfoot></table></div></div>
+      <div class="card"><div class="panel-title"><span style="color:#fcd34d;">PERDA OPERACIONAL</span></div><div class="table-wrap"><table><thead><tr><th>DATA</th><th>MÊS</th><th>MOTIVO</th><th>RESPONSABILIDADE</th><th>DESCRIÇÃO</th><th class="num">QTD</th><th class="num">VLR TOTAL</th><th>MOTORISTA</th><th>AUDITOR</th></tr></thead><tbody id="tblDevProdCd"></tbody><tfoot id="tfootDevProdCd"></tfoot></table></div></div>
+    </section>
+
+    <!-- ABA 2: AUDITORIA EXTERNA -->
+    <section id="tab-externa" class="tab-section">
+      <div class="section-header"><h1>OCORRÊNCIAS AUDITORIA CARGAS DE VENDA EXTERNA</h1></div>
+      <div class="filters-bar">
+        <div class="filter-item"><label>Filial:</label><select id="extFilial" onchange="renderExterna()"><option value="">Todos</option></select></div>
+        <div class="filter-item"><label>Bloco:</label><select id="extBloco" onchange="renderExterna()"><option value="">Todos</option></select></div>
+        <div class="filter-item"><label>Período:</label><input type="date" id="extStart" onchange="renderExterna()" /><span>até</span><input type="date" id="extEnd" onchange="renderExterna()" /></div>
+        <button class="btn-clear" onclick="resetExtFilters()">Limpar Filtros</button>
+      </div>
+      <div id="crossFilterBar-externa" class="crossfilter-bar"><strong style="color:var(--accent-cyan);">Filtro interativo (Aud. Externa):</strong><div id="crossFilterChips-externa"></div><button type="button" class="btn-clear" onclick="clearTabFilters('externa')">Limpar</button></div>
+      <div class="kpi-grid-4" style="grid-template-columns: repeat(5, 1fr);">
+        <div class="card kpi-card"><div class="kpi-label">Valor total auditado</div><div class="kpi-value" id="extVlrAuditado">R$ 0</div><div class="kpi-sub" id="extCargasAudCount">0 cargas auditadas</div></div>
+        <div class="card kpi-card"><div class="kpi-label">Valor total de divergência</div><div class="kpi-value" id="extVlrDiv">R$ 0</div></div>
+        <div class="card kpi-card"><div class="kpi-label">Valor não auditado</div><div class="kpi-value" id="extVlrNaoAud">R$ 0</div><div class="kpi-sub" id="extCargasNaoAudCount">0 cargas não auditadas</div></div>
+        <div class="card kpi-card"><div class="kpi-label">Acuracidade</div><div class="kpi-value" id="extAcuracidade">100,00%</div></div>
+        <div class="card kpi-card"><div class="kpi-label">% Erros</div><div class="kpi-value" id="extPctErros">0,00%</div></div>
+      </div>
+      <div class="split-50-50">
+        <div class="card"><div class="panel-title"><span>Resultado auditoria</span><span id="extDonutTotal" style="color:var(--accent-cyan);">Total: 0</span></div><div class="chart-box"><canvas id="chartExtResultado"></canvas></div></div>
+        <div class="card"><div class="panel-title">Cargas com Ocorrências por Auditor</div><div class="chart-box"><canvas id="chartExtAuditores"></canvas></div></div>
+      </div>
+      <div class="split-50-50">
+        <div class="card"><div class="panel-title">% Cargas Auditadas com Ocorrência por Auditor</div><div class="chart-box"><canvas id="chartExtAudPctCargas"></canvas></div></div>
+        <div class="card"><div class="panel-title">% Valor de Ocorrências sobre Valor Auditado por Auditor</div><div class="chart-box"><canvas id="chartExtAudPctValor"></canvas></div></div>
+      </div>
+      <div class="card" style="margin-bottom:18px;"><div class="panel-title">Cargas Auditadas Sem Ocorrência por Auditor</div><div class="chart-box"><canvas id="chartExtAudSemOc"></canvas></div></div>
+      <div class="card" style="margin-bottom:18px;"><div class="panel-title">Ranking de Conferentes</div><div class="table-wrap"><table><thead><tr><th>Nome do conferente</th><th class="num">Qtd_Erros</th><th class="num">Vlr_Total</th><th class="num">Participação %</th></tr></thead><tbody id="tblExtConferentes"></tbody><tfoot id="tfootExtConferentes"></tfoot></table></div></div>
+      <div class="card"><div class="table-wrap"><table><thead><tr><th>Código</th><th>Descrição</th><th class="num">Qtd</th><th>Conferente</th><th class="num">Ocorrências</th><th class="num">Vlr_Total</th></tr></thead><tbody id="tblExtItens"></tbody><tfoot id="tfootExtItens"></tfoot></table></div></div>
+    </section>
+
+    <!-- ABA 3: AUDITORIA LOJA -->
+    <section id="tab-loja" class="tab-section">
+      <div class="section-header"><h1>OCORRÊNCIAS AUDITORIA EM DOCAS</h1></div>
+      <div class="filters-bar">
+        <div class="filter-item"><label>Filial:</label><select id="lojaFilial" onchange="renderLoja()"><option value="">Todos</option></select></div>
+        <div class="filter-item"><label>Bloco:</label><select id="lojaBloco" onchange="renderLoja()"><option value="">Todos</option></select></div>
+        <div class="filter-item"><label>Período:</label><input type="date" id="lojaStart" onchange="renderLoja()" /><span>até</span><input type="date" id="lojaEnd" onchange="renderLoja()" /></div>
+        <div class="filter-item"><label>Tipo de expedição:</label><select id="lojaExpedicao" onchange="renderLoja()"><option value="">Todos</option></select></div>
+        <button class="btn-clear" onclick="resetLojaFilters()">Limpar Filtros</button>
+      </div>
+      <div class="split-50-50">
+        <div class="kpi-grid-2">
+          <div class="card kpi-card"><div class="kpi-label">Paletes auditados no período</div><div class="kpi-value" id="lojaPaletesAud">0</div></div>
+          <div class="card kpi-card"><div class="kpi-label">Paletes com divergências</div><div class="kpi-value" id="lojaPaletesDiv">0</div></div>
+          <div class="card kpi-card"><div class="kpi-label">Volumes auditados no período</div><div class="kpi-value" id="lojaVolAud">0</div></div>
+          <div class="card kpi-card"><div class="kpi-label">Volumes com divergências</div><div class="kpi-value" id="lojaVolDiv">0</div></div>
+          <div class="card kpi-card"><div class="kpi-label">Volumes com divergências (FALTAS)</div><div class="kpi-value" id="lojaVolFaltas">0</div></div>
+          <div class="card kpi-card"><div class="kpi-label">Volumes com divergências (SOBRAS)</div><div class="kpi-value" id="lojaVolSobras">0</div></div>
+          <div class="card kpi-card"><div class="kpi-label">Acuracidade (BRUTA)</div><div class="kpi-value" id="lojaAcBruta">100,00%</div></div>
+          <div class="card kpi-card"><div class="kpi-label">Acuracidade (LÍQUIDA)</div><div class="kpi-value" id="lojaAcLiquida">100,00%</div></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:14px;">
+          <div class="card"><div class="panel-title"><span>Resultado auditoria (Qtd volumes)</span><span id="lojaVolChartTotal" style="color:var(--accent-cyan);">Total: 0</span></div><div class="chart-box-sm" style="height:185px;"><canvas id="chartLojaVolumes"></canvas></div></div>
+          <div class="split-50-50" style="margin-bottom:0;gap:14px;">
+            <div class="card"><div class="panel-title">Volumes</div><div class="chart-box-sm" style="height:175px;"><canvas id="chartLojaVolPizza"></canvas></div></div>
+            <div class="card"><div class="panel-title"><span>Paletes</span><span id="lojaPalChartTotal" style="color:var(--accent-cyan);">Total: 0</span></div><div class="chart-box-sm" style="height:175px;"><canvas id="chartLojaPaletes"></canvas></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="grid-3-blocks">
+        <div class="card"><div class="panel-title" style="color:var(--accent-cyan);">BLOCO: SECOS</div><div class="table-wrap"><table><thead><tr><th>Filial</th><th class="num">Vol. Aud.</th><th class="num">Vol. Div.</th><th class="num">Ac. Bruta</th><th class="num">Ac. Líq.</th></tr></thead><tbody id="tblLojaSecos"></tbody><tfoot id="tfootLojaSecos"></tfoot></table></div></div>
+        <div class="card"><div class="panel-title" style="color:var(--accent-green);">BLOCO: HORTIFRUTI</div><div class="table-wrap"><table><thead><tr><th>Filial</th><th class="num">Vol. Aud.</th><th class="num">Vol. Div.</th><th class="num">Ac. Bruta</th><th class="num">Ac. Líq.</th></tr></thead><tbody id="tblLojaHorti"></tbody><tfoot id="tfootLojaHorti"></tfoot></table></div></div>
+        <div class="card"><div class="panel-title" style="color:var(--accent-amber);">BLOCO: FRIOS</div><div class="table-wrap"><table><thead><tr><th>Filial</th><th class="num">Vol. Aud.</th><th class="num">Vol. Div.</th><th class="num">Ac. Bruta</th><th class="num">Ac. Líq.</th></tr></thead><tbody id="tblLojaFrios"></tbody><tfoot id="tfootLojaFrios"></tfoot></table></div></div>
+      </div>
+      <div class="card"><div class="table-wrap" style="max-height:420px;"><table><thead><tr><th>Filial</th><th>Separador</th><th class="num">Valor_Total_Erro</th><th class="num">Vol_Total</th><th class="num">Vol_Erro</th><th class="num">% Vol_Erro</th><th>Tipo_Sep.</th></tr></thead><tbody id="tblLojaSeparadores"></tbody><tfoot id="tfootLojaSeparadores"></tfoot></table></div></div>
+    </section>
+
+    <!-- ABA 4: AUDITORIA AÉREO WMS -->
+    <section id="tab-aereo" class="tab-section">
+      <div class="section-header"><h1>OCORRÊNCIAS AUDITORIA AÉREO WMS</h1></div>
+      <div class="filters-bar">
+        <div class="filter-item"><label>Filial:</label><select id="aerFilial" onchange="renderAereo()"><option value="">Todos</option></select></div>
+        <div class="filter-item"><label>Bloco:</label><select id="aerBloco" onchange="renderAereo()"><option value="">Todos</option></select></div>
+        <div class="filter-item"><label>Tipo ocorrência:</label><select id="aerTipo" onchange="renderAereo()"><option value="">Todos</option><option value="SOBRA">Sobras (S)</option><option value="FALTA">Faltas (F)</option></select></div>
+        <div class="filter-item"><label>Busca:</label><input type="text" id="aerBusca" placeholder="Ex.: 12.1.3.1 ou 728" oninput="renderAereo()" /></div>
+        <div class="filter-item"><label>Período:</label><input type="date" id="aerStart" onchange="renderAereo()" /><span>até</span><input type="date" id="aerEnd" onchange="renderAereo()" /></div>
+        <button class="btn-clear" onclick="resetAerFilters()">Limpar Filtros</button>
+      </div>
+      <div class="kpi-grid-4" style="margin-bottom:12px;">
+        <div class="card kpi-card"><div class="kpi-label">Ruas auditadas no período</div><div class="kpi-value" id="aerRuas">0</div><div class="kpi-sub" id="aerAudCount">0 auditorias</div></div>
+        <div class="card kpi-card"><div class="kpi-label">Endereços auditados</div><div class="kpi-value" id="aerEndAud">0</div><div class="kpi-sub" id="aerEndPorRua">0,0 end./rua</div></div>
+        <div class="card kpi-card"><div class="kpi-label">End. c/ Sobras / Faltas</div><div class="kpi-value" id="aerSobrasFaltas">0 / 0</div><div class="kpi-sub" id="aerPctMixEnd">0% / 0%</div></div>
+        <div class="card kpi-card"><div class="kpi-label">Endereços com divergências</div><div class="kpi-value" id="aerEndDiv">0</div><div class="kpi-sub" id="aerSkusDiv">0 linhas/SKUs</div></div>
+      </div>
+      <div class="kpi-grid-4" style="margin-bottom:12px;">
+        <div class="card kpi-card"><div class="kpi-label">Acuracidade</div><div class="kpi-value" id="aerAcuracidade">100,00%</div></div>
+        <div class="card kpi-card"><div class="kpi-label">Endereços não conformes</div><div class="kpi-value" id="aerNaoConf">0,00%</div></div>
+        <div class="card kpi-card"><div class="kpi-label">Valor Sobras (S)</div><div class="kpi-value kpi-pos" id="aerVlrSobras">R$ 0,00</div><div class="kpi-sub" id="aerPctVlrSobras">0,0% do impacto</div></div>
+        <div class="card kpi-card"><div class="kpi-label">Valor Faltas (F)</div><div class="kpi-value kpi-neg" id="aerVlrFaltas">R$ 0,00</div><div class="kpi-sub" id="aerPctVlrFaltas">0,0% do impacto</div></div>
+      </div>
+      <div class="kpi-grid-3" style="margin-bottom:18px;">
+        <div class="card kpi-card"><div class="kpi-label">Impacto Bruto</div><div class="kpi-value" id="aerImpactoBruto">R$ 0,00</div></div>
+        <div class="card kpi-card"><div class="kpi-label">Saldo Líquido</div><div class="kpi-value" id="aerSaldoLiquido">R$ 0,00</div></div>
+        <div class="card kpi-card"><div class="kpi-label">Itens sem cadastro</div><div class="kpi-value" id="aerSemCadastro">0</div></div>
+      </div>
+      <div class="split-50-50">
+        <div class="card"><div class="panel-title">Resumo por Filial</div><div class="table-wrap"><table><thead><tr><th>Filial</th><th class="num">Aud.</th><th class="num">Ruas</th><th class="num">End. Aud.</th><th class="num">End./Rua</th><th class="num">S / F</th><th class="num">End. Div.</th><th class="num">% Ac.</th></tr></thead><tbody id="tblAerFiliais"></tbody><tfoot id="tfootAerFiliais"></tfoot></table></div></div>
+        <div class="card"><div class="panel-title"><span>Resultado auditoria</span><span id="aerDonutTotal" style="color:var(--accent-cyan);">Total: 0</span></div><div class="chart-box" style="height:310px;"><canvas id="chartAerResultado"></canvas></div></div>
+      </div>
+      <div class="card" style="margin-bottom:18px;"><div class="table-wrap" style="max-height:380px;"><table><thead><tr><th>Data</th><th>Filial</th><th>Matrícula</th><th>Endereço</th><th>Tipo</th><th>Código</th><th>Produto</th><th class="num">Qtd</th><th class="num">Custo Unit.</th><th class="num">Valor Total</th></tr></thead><tbody id="tblAerItens"></tbody><tfoot id="tfootAerItens"></tfoot></table></div></div>
+      <div class="split-50-50">
+        <div class="card"><div class="panel-title">% Acuracidade Mensal</div><div class="chart-box"><canvas id="chartAerLinhaAc"></canvas></div></div>
+        <div class="card"><div class="panel-title">% Endereços Não Conformes Mensal</div><div class="chart-box"><canvas id="chartAerLinhaNConf"></canvas></div></div>
+      </div>
+    </section>
+
+    <!-- ABA 5: AUDITORIA RECEBIMENTO -->
+    <section id="tab-recebimento" class="tab-section">
+      <div class="section-header"><h1>AUDITORIA DE CARGAS — RECEBIMENTO</h1></div>
+      <div class="filters-bar">
+        <div class="filter-item"><label>Filial:</label><select id="recFilial" onchange="renderRecebimento()"><option value="">Todos</option></select></div>
+        <div class="filter-item"><label>Bloco:</label><select id="recBloco" onchange="renderRecebimento()"><option value="">Todos</option></select></div>
+        <div class="filter-item"><label>Tipo de divergência:</label><select id="recTipoDiv" onchange="renderRecebimento()"><option value="">Todos</option></select></div>
+        <div class="filter-item"><label>Busca:</label><input type="text" id="recBusca" placeholder="Ex.: Doca 04 ou Fiscal" oninput="renderRecebimento()" /></div>
+        <div class="filter-item"><label>Período:</label><input type="date" id="recStart" onchange="renderRecebimento()" /><span>até</span><input type="date" id="recEnd" onchange="renderRecebimento()" /></div>
+        <button class="btn-clear" onclick="resetRecFilters()">Limpar Filtros</button>
+      </div>
+      <div class="kpi-grid-4" style="grid-template-columns: repeat(5, 1fr);">
+        <div class="card kpi-card"><div class="kpi-label">Cargas auditadas</div><div class="kpi-value" id="recKpiCargas">0</div><div class="kpi-sub" id="recKpiComDiv">0 com divergência</div></div>
+        <div class="card kpi-card"><div class="kpi-label">Valor total das cargas</div><div class="kpi-value" id="recKpiVlrCarga">R$ 0,00</div></div>
+        <div class="card kpi-card"><div class="kpi-label">Valor de divergência</div><div class="kpi-value kpi-neg" id="recKpiVlrDiv">R$ 0,00</div></div>
+        <div class="card kpi-card"><div class="kpi-label">% Divergência financ.</div><div class="kpi-value kpi-warn" id="recKpiPctDiv">0,00%</div></div>
+        <div class="card kpi-card"><div class="kpi-label">Acuracidade financeira</div><div class="kpi-value kpi-pos" id="recKpiAcFin">100,00%</div></div>
+      </div>
+      <div class="split-50-50">
+        <div class="card"><div class="panel-title"><span>Divergências por Tipo</span><span id="recDonutTotal" style="color:var(--accent-cyan);">Total: 0</span></div><div class="chart-box"><canvas id="chartRecTipo"></canvas></div></div>
+        <div class="card"><div class="panel-title">Valor de Divergência por Fiscal</div><div class="chart-box"><canvas id="chartRecFiscal"></canvas></div></div>
+      </div>
+      <div class="split-50-50">
+        <div class="card"><div class="panel-title">Ranking por Fornecedor</div><div class="table-wrap"><table><thead><tr><th>Fornecedor</th><th class="num">Cargas</th><th class="num">Vlr Carga</th><th class="num">Vlr Div.</th><th class="num">% Div.</th></tr></thead><tbody id="tblRecForn"></tbody><tfoot id="tfootRecForn"></tfoot></table></div></div>
+        <div class="card"><div class="panel-title">Ranking por Conferente</div><div class="table-wrap"><table><thead><tr><th>Conferente</th><th class="num">Cargas</th><th class="num">Vlr Carga</th><th class="num">Vlr Div.</th><th class="num">% Div.</th></tr></thead><tbody id="tblRecConf"></tbody><tfoot id="tfootRecConf"></tfoot></table></div></div>
+      </div>
+      <div class="card"><div class="table-wrap" style="max-height:420px;"><table><thead><tr><th>Data</th><th>Origem</th><th>Bloco</th><th>Fiscal</th><th>Doca</th><th>Tipo Carga</th><th>Fornecedor</th><th>Tipo Div.</th><th class="num">Vlr Carga</th><th class="num">Vlr Div.</th><th>Conferente</th><th>Observações</th></tr></thead><tbody id="tblRecDet"></tbody><tfoot id="tfootRecDet"></tfoot></table></div></div>
+    </section>
+
+    <!-- ABA 6: AUDITORIA ALEATÓRIA -->
+    <section id="tab-aleatoria" class="tab-section">
+      <div class="section-header"><h1>AUDITORIA 100% ALEATÓRIA DE CARGAS</h1></div>
+      <div class="filters-bar">
+        <div class="filter-item"><label>Filial:</label><select id="aleFilial" onchange="renderAleatoria()"><option value="">Todos</option></select></div>
+        <div class="filter-item"><label>Bloco:</label><select id="aleBloco" onchange="renderAleatoria()"><option value="">Todos</option></select></div>
+        <div class="filter-item"><label>Destino:</label><select id="aleDestino" onchange="renderAleatoria()"><option value="">Todos</option></select></div>
+        <div class="filter-item"><label>Busca:</label><input type="text" id="aleBusca" placeholder="Ex.: BDV ou Fiscal" oninput="renderAleatoria()" /></div>
+        <div class="filter-item"><label>Período:</label><input type="date" id="aleStart" onchange="renderAleatoria()" /><span>até</span><input type="date" id="aleEnd" onchange="renderAleatoria()" /></div>
+        <button class="btn-clear" onclick="resetAleFilters()">Limpar Filtros</button>
+      </div>
+      <div class="kpi-grid-4" style="margin-bottom:12px;">
+        <div class="card kpi-card"><div class="kpi-label">Cargas auditadas</div><div class="kpi-value" id="aleKpiCargas">0</div></div>
+        <div class="card kpi-card"><div class="kpi-label">Volumes auditados</div><div class="kpi-value" id="aleKpiVolAud">0</div></div>
+        <div class="card kpi-card"><div class="kpi-label">Volumes com divergência</div><div class="kpi-value kpi-neg" id="aleKpiVolDiv">0</div></div>
+        <div class="card kpi-card"><div class="kpi-label">Acuracidade volumétrica</div><div class="kpi-value kpi-pos" id="aleKpiAcVol">100,00%</div></div>
+      </div>
+      <div class="kpi-grid-4" style="margin-bottom:18px;">
+        <div class="card kpi-card"><div class="kpi-label">Volumes acurados</div><div class="kpi-value" id="aleKpiVolAc">0</div></div>
+        <div class="card kpi-card"><div class="kpi-label">Valor total das cargas</div><div class="kpi-value" id="aleKpiVlrCarga">R$ 0,00</div></div>
+        <div class="card kpi-card"><div class="kpi-label">Valor da divergência</div><div class="kpi-value kpi-neg" id="aleKpiVlrDiv">R$ 0,00</div></div>
+        <div class="card kpi-card"><div class="kpi-label">Acuracidade financeira</div><div class="kpi-value kpi-pos" id="aleKpiAcFin">100,00%</div></div>
+      </div>
+      <div class="split-50-50">
+        <div class="card"><div class="panel-title">Acuracidade Volumétrica por Bloco</div><div class="chart-box"><canvas id="chartAleBloco"></canvas></div></div>
+        <div class="card"><div class="panel-title">Divergência Financeira por Fiscal</div><div class="chart-box"><canvas id="chartAleFiscal"></canvas></div></div>
+      </div>
+      <div class="card"><div class="table-wrap" style="max-height:420px;"><table><thead><tr><th>Data</th><th>Origem</th><th>Bloco</th><th>Destino</th><th>Fiscal</th><th class="num">Vol. Auditados</th><th class="num">Vol. Divergência</th><th class="num">Vol. Acurado</th><th class="num">Ac. Vol.</th><th class="num">Vlr Carga</th><th class="num">Vlr Div.</th><th>BDV</th><th>Observações</th></tr></thead><tbody id="tblAleDet"></tbody><tfoot id="tfootAleDet"></tfoot></table></div></div>
+    </section>
+
+    <!-- ABA 7: VALIDADE -->
+    <section id="tab-validade" class="tab-section">
+      <div class="section-header"><h1>AUDITORIA DE VALIDADE</h1></div>
+      <div class="filters-bar">
+        <div class="filter-item"><label>Filial:</label><select id="valFilial" onchange="renderValidade()"><option value="">Todos</option></select></div>
+        <div class="filter-item"><label>Bloco:</label><select id="valBloco" onchange="renderValidade()"><option value="">Todos</option></select></div>
+        <div class="filter-item"><label>Encontrado vencido:</label><select id="valVencido" onchange="renderValidade()"><option value="">Todos</option><option value="SIM">Sim</option><option value="NÃO">Não</option></select></div>
+        <div class="filter-item"><label>Período:</label><input type="date" id="valStart" onchange="renderValidade()" /><span>até</span><input type="date" id="valEnd" onchange="renderValidade()" /></div>
+        <button class="btn-clear" onclick="resetValFilters()">Limpar Filtros</button>
+      </div>
+      <div class="kpi-grid-4" style="margin-bottom:18px;">
+        <div class="card kpi-card"><div class="kpi-label">Auditorias de validade</div><div class="kpi-value" id="valKpiAuds">0</div></div>
+        <div class="card kpi-card"><div class="kpi-label">Endereços auditados</div><div class="kpi-value" id="valKpiEndAud">0</div></div>
+        <div class="card kpi-card"><div class="kpi-label">Endereços com erro de validade</div><div class="kpi-value kpi-warn" id="valKpiEndErr">0</div></div>
+        <div class="card kpi-card"><div class="kpi-label">Valor de produtos vencidos</div><div class="kpi-value kpi-neg" id="valKpiVlrVenc">R$ 0,00</div></div>
+      </div>
+      <div class="split-50-50">
+        <div class="card"><div class="panel-title">Endereços Auditados vs. Erro por Filial</div><div class="chart-box"><canvas id="chartValFilial"></canvas></div></div>
+        <div class="card"><div class="panel-title">Valor de Produtos Vencidos por Filial</div><div class="chart-box"><canvas id="chartValValor"></canvas></div></div>
+      </div>
+      <div class="card"><div class="table-wrap" style="max-height:420px;"><table><thead><tr><th>Data</th><th>Filial</th><th class="num">End. Aud.</th><th class="num">End. Erro</th><th>Vencido?</th><th class="num">Vlr Vencidos</th><th>Códigos / Qtd.</th></tr></thead><tbody id="tblValDet"></tbody><tfoot id="tfootValDet"></tfoot></table></div></div>
+    </section>
+
+    <!-- ABA 8: SEM GIRO 90 DIAS -->
+    <section id="tab-semgiro" class="tab-section">
+      <div class="section-header"><h1>ITENS SEM GIRO A 90 DIAS</h1></div>
+      <div class="filters-bar">
+        <div class="filter-item"><label>Filial:</label><select id="giroFilial" onchange="renderSemGiro()"><option value="">Todos</option></select></div>
+        <div class="filter-item"><label>Bloco:</label><select id="giroBloco" onchange="renderSemGiro()"><option value="">Todos</option></select></div>
+        <div class="filter-item"><label>Ocorrência:</label><select id="giroOcorrencia" onchange="renderSemGiro()"><option value="">Todos</option></select></div>
+        <div class="filter-item"><label>Período:</label><input type="date" id="giroStart" onchange="renderSemGiro()" /><span>até</span><input type="date" id="giroEnd" onchange="renderSemGiro()" /></div>
+        <button class="btn-clear" onclick="resetGiroFilters()">Limpar Filtros</button>
+      </div>
+      <div class="kpi-grid-3" style="margin-bottom:18px;">
+        <div class="card kpi-card"><div class="kpi-label">Registros auditados</div><div class="kpi-value" id="giroKpiAuds">0</div></div>
+        <div class="card kpi-card"><div class="kpi-label">Endereços auditados</div><div class="kpi-value" id="giroKpiEndAud">0</div></div>
+        <div class="card kpi-card"><div class="kpi-label">Endereços com divergência</div><div class="kpi-value kpi-warn" id="giroKpiEndDiv">0</div></div>
+      </div>
+      <div class="card" style="margin-bottom:18px;"><div class="panel-title">Endereços com Divergência por Filial</div><div class="chart-box"><canvas id="chartGiroFilial"></canvas></div></div>
+      <div class="card"><div class="table-wrap" style="max-height:420px;"><table><thead><tr><th>Data</th><th>Filial</th><th>Ocorrência</th><th class="num">End. Aud.</th><th class="num">End. Div.</th><th>Códigos / Qtd.</th></tr></thead><tbody id="tblGiroDet"></tbody><tfoot id="tfootGiroDet"></tfoot></table></div></div>
+    </section>
+
+    <footer class="footer-bar">
+      <span>Elaborado por: Jobson Melo — Prevenção de Perdas</span>
+      <span>Painel de Controle Operacional</span>
+    </footer>
+  </div>
+  <script>
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwcCYPG2D1hHaFN35YXKSkdY1UqOH9vjW9VZik2sIwzyRu8g_VfejcP_upO1n-zHVOFEw/exec';
+
+    function openModule(tabId, labelText) {
+      document.getElementById('home-hub').classList.add('hidden');
+      document.getElementById('app-shell').classList.add('active');
+      document.getElementById('activeModuleBadge').textContent = labelText || ('MÓDULO: ' + tabId.toUpperCase());
+      switchTab(tabId, null);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    function backToHub() {
+      document.getElementById('app-shell').classList.remove('active');
+      const hub = document.getElementById('home-hub');
+      hub.classList.remove('hidden');
+      const vid = hub.querySelector('.hub-bg-video');
+      if (vid && vid.paused) vid.play().catch(() => {});
+    }
+
+    let RAW = {
+      formDevolucao: [], baseDevolucao: [], formAudExterna: [], baseCargasExterna: [],
+      formAudLoja: [], formAudAereo: [], itensAereo: [], baseProdutos: [],
+      baseAudCDs: [], baseAudRecebimento: [], baseAudCargasAleatorias: [],
+      baseAudValidade: [], baseSemGiro90d: []
+    };
+
+    const CHARTS = {};
+    const CHART_SORT_STATE = {};
+    const CHART_BASE_CONFIG = {};
+    const TABLE_SORT = {};
+    const MESES_PT = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+    const MESES_CURTO = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+
+    function parseNum(v) {
+      if (typeof v === 'number') return isNaN(v) ? 0 : v;
+      if (v === null || v === undefined || v === '') return 0;
+      const clean = String(v).replace(/R\$/gi, '').replace(/\s/g, '').trim();
+      if (/^-?\d+(\.\d+)?$/.test(clean) && !clean.includes(',')) {
+        const n = parseFloat(clean);
+        return isNaN(n) ? 0 : n;
+      }
+      const s = clean.replace(/\./g, '').replace(',', '.');
+      const n = parseFloat(s);
+      return isNaN(n) ? 0 : n;
+    }
+    function fmtBRL(v, dec = 2) { return (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: dec, maximumFractionDigits: dec }); }
+    function fmtInt(v) { return Math.round(v || 0).toLocaleString('pt-BR'); }
+    function fmtPct(v) { return (v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%'; }
+    function parseDateISO(val) {
+      if (!val) return '';
+      const s = String(val).trim();
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+      const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+      if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+      const d = new Date(s);
+      return !isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : '';
+    }
+    function fmtDateBR(iso) {
+      if (!iso) return '-';
+      const p = iso.split('-');
+      return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : iso;
+    }
+    function normStr(v) { return String(v || '').trim(); }
+    function normalizeKey(str) { return String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+    function getField(obj, candidates) {
+      if (!obj || typeof obj !== 'object') return '';
+      for (const c of candidates) if (obj[c] !== undefined && obj[c] !== null && obj[c] !== '') return obj[c];
+      const keys = Object.keys(obj);
+      for (const c of candidates) {
+        const cn = normalizeKey(c);
+        const found = keys.find(k => normalizeKey(k) === cn);
+        if (found && obj[found] !== undefined && obj[found] !== null && obj[found] !== '') return obj[found];
+      }
+      return '';
+    }
+    function extrairChavesCarga(valor) {
+      const raw = normStr(valor).toUpperCase();
+      const chaves = new Set();
+      if (!raw) return chaves;
+      chaves.add(raw);
+      const dig = raw.replace(/\D/g, '');
+      if (dig) { chaves.add(dig); chaves.add(dig.replace(/^0+/, '') || '0'); }
+      return chaves;
+    }
+    function switchTab(tabId, btn) {
+      document.querySelectorAll('.tab-section').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+      document.getElementById('tab-' + tabId).classList.add('active');
+      if (btn) { btn.classList.add('active'); btn.blur(); }
+    }
+    if (typeof ChartDataLabels !== 'undefined') Chart.register(ChartDataLabels);
+    function barDataLabelsConfig(orientation = 'y', totalRef = 0, mode = 'int') {
+      return {
+        display: true, anchor: 'end', align: orientation === 'y' ? 'right' : 'top',
+        offset: 4, clamp: true, clip: false, color: '#e5e7eb', font: { size: 11, weight: '600' },
+        formatter: (val, ctx) => {
+          const n = Number(val || 0);
+          const dataArr = ctx.dataset.data.map(v => Number(v || 0));
+          const sum = totalRef > 0 ? totalRef : dataArr.reduce((a, b) => a + b, 0);
+          const pct = sum > 0 ? ((n / sum) * 100).toFixed(1).replace('.', ',') + '%' : '0,0%';
+          if (mode === 'brl') return `${fmtBRL(n, 0)} (${pct})`;
+          if (mode === 'pct') return `${n.toFixed(2).replace('.', ',')}%`;
+          return `${fmtInt(n)} (${pct})`;
+        }
+      };
+    }
+
+    function cloneChartConfig(cfg) {
+      return {
+        ...cfg,
+        data: {
+          ...cfg.data,
+          labels: [...(cfg.data?.labels || [])],
+          datasets: (cfg.data?.datasets || []).map(ds => ({
+            ...ds,
+            data: [...(ds.data || [])],
+            ...(Array.isArray(ds.backgroundColor) ? { backgroundColor: [...ds.backgroundColor] } : {}),
+            ...(Array.isArray(ds.borderColor)     ? { borderColor: [...ds.borderColor] }     : {})
+          }))
+        }
+      };
+    }
+    function applyChartSort(config, mode) {
+      if (!config || config.type !== 'bar' || !mode || mode === 'default') return config;
+      const labels = config.data?.labels || [];
+      const datasets = config.data?.datasets || [];
+      if (!labels.length || !datasets.length) return config;
+      const refData = datasets[0].data || [];
+      const indices = labels.map((_, i) => i);
+      indices.sort((a, b) => {
+        if (mode === 'val_desc')   return Number(refData[b] || 0) - Number(refData[a] || 0);
+        if (mode === 'val_asc')    return Number(refData[a] || 0) - Number(refData[b] || 0);
+        if (mode === 'alpha_asc')  return String(labels[a] || '').localeCompare(String(labels[b] || ''), 'pt-BR', { numeric: true });
+        if (mode === 'alpha_desc') return String(labels[b] || '').localeCompare(String(labels[a] || ''), 'pt-BR', { numeric: true });
+        return 0;
+      });
+      config.data.labels = indices.map(i => labels[i]);
+      config.data.datasets = datasets.map(ds => {
+        const next = { ...ds, data: indices.map(i => ds.data[i]) };
+        if (Array.isArray(ds.backgroundColor)) next.backgroundColor = indices.map(i => ds.backgroundColor[i]);
+        if (Array.isArray(ds.borderColor))     next.borderColor     = indices.map(i => ds.borderColor[i]);
+        return next;
+      });
+      return config;
+    }
+    function ensureChartSortControl(id, canvasEl) {
+      const card = canvasEl.closest('.card');
+      const titleEl = card ? card.querySelector('.panel-title') : null;
+      if (!titleEl || titleEl.querySelector(`.chart-sort-select[data-chart-id="${id}"]`)) return;
+      const sel = document.createElement('select');
+      sel.className = 'chart-sort-select';
+      sel.dataset.chartId = id;
+      sel.title = 'Ordenar gráfico';
+      sel.innerHTML = `
+        <option value="default">Ordem: Padrão</option>
+        <option value="val_desc">Maior → Menor</option>
+        <option value="val_asc">Menor → Maior</option>
+        <option value="alpha_asc">A → Z</option>
+        <option value="alpha_desc">Z → A</option>
+      `;
+      sel.value = CHART_SORT_STATE[id] || 'default';
+      sel.addEventListener('change', () => {
+        CHART_SORT_STATE[id] = sel.value;
+        if (CHART_BASE_CONFIG[id]) renderChart(id, CHART_BASE_CONFIG[id]);
+      });
+      titleEl.appendChild(sel);
+    }
+        function renderChart(id, config) {
+      if (CHARTS[id]) CHARTS[id].destroy();
+      const ctx = document.getElementById(id);
+      if (!ctx) return;
+      let finalConfig = config;
+      if (config.type === 'bar') {
+        CHART_BASE_CONFIG[id] = cloneChartConfig(config);
+        ensureChartSortControl(id, ctx);
+        finalConfig = applyChartSort(cloneChartConfig(CHART_BASE_CONFIG[id]), CHART_SORT_STATE[id] || 'default');
+
+        // Ajuste automático para evitar corte nos rótulos (datalabels)
+        finalConfig.options = finalConfig.options || {};
+        finalConfig.options.layout = finalConfig.options.layout || {};
+        const isHorizontal = finalConfig.options.indexAxis === 'y';
+
+        finalConfig.options.layout.padding = {
+          ...(finalConfig.options.layout.padding || {}),
+          right: isHorizontal ? 78 : 16,
+          top: isHorizontal ? 8 : 26
+        };
+
+        finalConfig.options.scales = finalConfig.options.scales || {};
+        if (isHorizontal) {
+          finalConfig.options.scales.x = {
+            beginAtZero: true,
+            grace: '15%',
+            ...(finalConfig.options.scales.x || {})
+          };
+        } else {
+          finalConfig.options.scales.y = {
+            beginAtZero: true,
+            grace: '15%',
+            ...(finalConfig.options.scales.y || {})
+          };
+        }
+      }
+      CHARTS[id] = new Chart(ctx, finalConfig);
+    }
+
+
+    function populateSelect(selectId, values, defaults = []) {
+      const sel = document.getElementById(selectId);
+      if (!sel) return;
+      const current = sel.value;
+      const unique = [...new Set([...defaults, ...values].map(v => normStr(v)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+      sel.innerHTML = '<option value="">Todos</option>' + unique.map(v => `<option value="${v}">${v}</option>`).join('');
+      if (unique.includes(current)) sel.value = current;
+    }
+    function matchesFilterVal(actual, selected) {
+      if (!selected) return true;
+      const a = normStr(actual).toUpperCase().replace(/\s+/g, ' ');
+      const s = normStr(selected).toUpperCase().replace(/\s+/g, ' ');
+      if (!a) return true;
+      return a === s;
+    }
+
+    function parseCellSortValue(text) {
+      const s = String(text || '').trim();
+      if (!s || s === '-') return { type: 'str', val: '' };
+      const dateMatch = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+      if (dateMatch) return { type: 'num', val: Number(`${dateMatch[3]}${dateMatch[2]}${dateMatch[1]}`) };
+      const numCandidate = s.replace(/R\$/gi, '').replace(/%/g, '').replace(/\s/g, '').replace(/\.(?=\d{3}(?:,|$))/g, '').replace(',', '.');
+      if (/^[+-]?\d+(\.\d+)?$/.test(numCandidate)) return { type: 'num', val: Number(numCandidate) };
+      return { type: 'str', val: s.toLowerCase() };
+    }
+    function applyTableSort(table, colIdx, dir) {
+      const tbody = table.tBodies[0];
+      if (!tbody) return;
+      const rows = [...tbody.rows];
+      if (rows.length <= 1 || (rows.length === 1 && rows[0].cells.length === 1 && rows[0].cells[0].colSpan > 1)) return;
+      rows.sort((a, b) => {
+        const av = parseCellSortValue(a.cells[colIdx] ? a.cells[colIdx].textContent : '');
+        const bv = parseCellSortValue(b.cells[colIdx] ? b.cells[colIdx].textContent : '');
+        let cmp = (av.type === 'num' && bv.type === 'num') ? av.val - bv.val : String(av.val).localeCompare(String(bv.val), 'pt-BR', { numeric: true });
+        return dir === 'asc' ? cmp : -cmp;
+      });
+      rows.forEach(r => tbody.appendChild(r));
+    }
+    function syncSortIndicators(table) {
+      const tableId = table.id, state = TABLE_SORT[tableId];
+      table.querySelectorAll('thead th').forEach((th, idx) => {
+        th.classList.remove('sort-asc', 'sort-desc');
+        let ind = th.querySelector('.sort-ind');
+        if (!ind) { ind = document.createElement('span'); ind.className = 'sort-ind'; th.appendChild(ind); }
+        ind.textContent = state && state.col === idx ? (state.dir === 'asc' ? '▲' : '▼') : '⇅';
+      });
+    }
+    function initSortableTables() {
+      document.querySelectorAll('table').forEach((table, i) => {
+        if (!table.id) table.id = 'autoTbl_' + i;
+        table.querySelectorAll('thead th').forEach((th, colIdx) => {
+          if (th.dataset.sortBound) return;
+          th.dataset.sortBound = '1';
+          th.addEventListener('click', () => {
+            const prev = TABLE_SORT[table.id];
+            const dir = (prev && prev.col === colIdx && prev.dir === 'asc') ? 'desc' : 'asc';
+            TABLE_SORT[table.id] = { col: colIdx, dir };
+            applyTableSort(table, colIdx, dir);
+            syncSortIndicators(table);
+          });
+        });
+        syncSortIndicators(table);
+      });
+    }
+    function reapplyActiveSorts() {
+      document.querySelectorAll('table').forEach(table => {
+        const state = TABLE_SORT[table.id];
+        if (state) applyTableSort(table, state.col, state.dir);
+        syncSortIndicators(table);
+      });
+    }
+
+    const TAB_FILTERS = {
+      devolucoes: { tipoOc: null, ym: null },
+      externa:    { tipoOc: null, ym: null, extAuditor: null },
+      loja:       { tipoOc: null, ym: null, lojaEstado: null },
+      aereo:      { tipoOc: null, ym: null }
+    };
+    function toggleTabFilter(tab, key, value) {
+      if (!value || !TAB_FILTERS[tab]) return;
+      TAB_FILTERS[tab][key] = (TAB_FILTERS[tab][key] === value) ? null : value;
+      renderTabFilterBar(tab);
+      if (tab === 'devolucoes') renderDevolucoes();
+      else if (tab === 'externa') renderExterna();
+      else if (tab === 'loja') renderLoja();
+      else if (tab === 'aereo') renderAereo();
+    }
+    function clearTabFilters(tab) {
+      if (!TAB_FILTERS[tab]) return;
+      Object.keys(TAB_FILTERS[tab]).forEach(k => { TAB_FILTERS[tab][k] = null; });
+      renderTabFilterBar(tab);
+      if (tab === 'devolucoes') renderDevolucoes();
+      else if (tab === 'externa') renderExterna();
+      else if (tab === 'loja') renderLoja();
+      else if (tab === 'aereo') renderAereo();
+    }
+    function renderTabFilterBar(tab) {
+      const bar = document.getElementById('crossFilterBar-' + tab), chips = document.getElementById('crossFilterChips-' + tab), state = TAB_FILTERS[tab];
+      if (!bar || !chips || !state) return;
+      const list = [];
+      if (state.ym) { const [y, m] = state.ym.split('-'); list.push({ label: `Período: ${MESES_PT[parseInt(m, 10) - 1] || m}/${y}`, key: 'ym' }); }
+      if (state.tipoOc) list.push({ label: `Ocorrência: ${state.tipoOc}`, key: 'tipoOc' });
+      if (state.extAuditor) list.push({ label: `Auditor: ${state.extAuditor}`, key: 'extAuditor' });
+      if (!list.length) { bar.classList.remove('active'); chips.innerHTML = ''; return; }
+      bar.classList.add('active');
+      chips.innerHTML = list.map(item => `<span class="cf-chip" onclick="toggleTabFilter('${tab}', '${item.key}', TAB_FILTERS['${tab}']['${item.key}'])">${item.label} &times;</span>`).join('');
+    }
+    function matchesTabTipo(tab, tipoUpper, hasErrorFlag) {
+      const tf = TAB_FILTERS[tab] ? TAB_FILTERS[tab].tipoOc : null;
+      if (!tf) return true;
+      const t = (tipoUpper || '').toUpperCase();
+      if (tf === 'FALTA') return t.includes('FALTA');
+      if (tf === 'SOBRA') return t.includes('SOBRA');
+      if (tf === 'AVARIA') return t.includes('AVARIA');
+      if (tf === 'QUALIDADE') return t.includes('QUALIDADE') || t.includes('VENCID');
+      if (tf === 'SEM OCORRÊNCIA' || tf === 'SEM OCORRÊNCIAS') return !hasErrorFlag || t.includes('SEM');
+      return t.includes(tf);
+    }
+
+    function applyBaseCDsFallbackIfNeeded() {
+      const cdRows = Array.isArray(RAW.baseAudCDs) ? RAW.baseAudCDs : [];
+      if (!cdRows.length) return;
+      const hasAnySplit =
+        (RAW.baseAudRecebimento && RAW.baseAudRecebimento.length > 0) ||
+        (RAW.baseAudCargasAleatorias && RAW.baseAudCargasAleatorias.length > 0) ||
+        (RAW.baseAudValidade && RAW.baseAudValidade.length > 0) ||
+        (RAW.baseSemGiro90d && RAW.baseSemGiro90d.length > 0);
+      if (hasAnySplit) return;
+
+      const rec = [], ale = [], val = [], giro = [], aereo = [];
+      cdRows.forEach(r => {
+        const tipo = normalizeKey(getField(r, ['Tipo de auditoria:', 'Tipo de auditoria', 'Tipo de ocorrência:']));
+        if (tipo.includes('recebimento')) rec.push(r);
+        else if (tipo.includes('aleator')) ale.push(r);
+        else if (tipo.includes('validade')) val.push(r);
+        else if (tipo.includes('giro') || tipo.includes('90')) giro.push(r);
+        else if (tipo.includes('aereo')) aereo.push(r);
+      });
+      RAW.baseAudRecebimento = rec;
+      RAW.baseAudCargasAleatorias = ale;
+      RAW.baseAudValidade = val;
+      RAW.baseSemGiro90d = giro;
+      if (aereo.length) RAW.formAudAereo = (RAW.formAudAereo || []).concat(aereo);
+    }
+
+    async function loadAllData(comSync = false) {
+      const alertBox = document.getElementById('apiAlert'), alertText = document.getElementById('apiAlertText'), btnTop = document.getElementById('btnRefreshTop');
+      if (btnTop) { btnTop.disabled = true; btnTop.innerHTML = '&#x21bb; Atualizando...'; }
+      alertBox.style.display = 'flex';
+      alertText.textContent = comSync ? 'Sincronizando com a Planilha Mestre...' : 'Carregando dados da planilha...';
+      try {
+        const sep = APPS_SCRIPT_URL.includes('?') ? '&' : '?';
+        const res = await fetch(`${APPS_SCRIPT_URL}${sep}${comSync ? 'sync=1&nocache=1&' : ''}t=${Date.now()}`, { method: 'GET', redirect: 'follow' });
+        const json = await res.json();
+        if (json.status !== 'ok') throw new Error(json.message || 'Erro ao ler planilha');
+
+        RAW = Object.assign(RAW, json.data || {});
+        applyBaseCDsFallbackIfNeeded();
+        const updStr = json.updatedAt || new Date().toLocaleString('pt-BR');
+        document.getElementById('lastUpdateText').innerHTML = 'Atualizado em: <strong>' + updStr + '</strong>';
+        const hubUpd = document.getElementById('hubUpdateText');
+        if (hubUpd) hubUpd.innerHTML = 'Atualizado em: <strong>' + updStr + '</strong>';
+
+        const c = json.counts || {};
+        const totalRows = (c.formDevolucao || 0) + (c.formAudExterna || 0) + (c.formAudLoja || 0) + (c.baseAudCDs || 0);
+        if (totalRows === 0) {
+          alertBox.style.display = 'flex';
+          alertText.textContent = `Conectado (${json.version || 'sem versão'}), mas todas as bases vieram vazias.`;
+        } else {
+          alertBox.style.display = 'none';
+        }
+
+        initFilters();
+        renderDevolucoes(); renderExterna(); renderLoja(); renderAereo();
+        renderRecebimento(); renderAleatoria(); renderValidade(); renderSemGiro();
+        reapplyActiveSorts();
+      } catch (err) {
+        alertBox.style.display = 'flex';
+        alertText.textContent = 'Aviso de conexão / JSON: ' + err.message;
+      } finally {
+        if (btnTop) { btnTop.disabled = false; btnTop.innerHTML = '&#x21bb; Atualizar'; }
+      }
+    }
+
+    let SELECTED_DEV_TIPOS = [], ALL_DEV_TIPOS = [];
+    function toggleMultiSelect(id, ev) {
+      if (ev) ev.stopPropagation();
+      const box = document.getElementById(id), isOpen = box.classList.contains('open');
+      document.querySelectorAll('.multi-select.open').forEach(el => el.classList.remove('open'));
+      if (!isOpen) box.classList.add('open');
+    }
+    document.addEventListener('click', () => document.querySelectorAll('.multi-select.open').forEach(el => el.classList.remove('open')));
+
+    function buildDevTipoMultiSelect(values) {
+      ALL_DEV_TIPOS = [...new Set(values.map(v => normStr(v)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+      SELECTED_DEV_TIPOS = SELECTED_DEV_TIPOS.filter(t => ALL_DEV_TIPOS.includes(t));
+      const menu = document.getElementById('devTipoMenu');
+      if (!menu) return;
+      menu.innerHTML = `<div class="multi-select-actions"><button type="button" onclick="selectAllDevTipos(true)">Selecionar todos</button><button type="button" onclick="selectAllDevTipos(false)">Limpar</button></div>` +
+        (ALL_DEV_TIPOS.map((t, idx) => `<label class="multi-select-option" for="devTipoOpt_${idx}"><input type="checkbox" id="devTipoOpt_${idx}" value="${t.replace(/"/g, '&quot;')}" ${SELECTED_DEV_TIPOS.includes(t) ? 'checked' : ''} onchange="onDevTipoCheckboxChange()" /><span>${t}</span></label>`).join('') || '<div style="padding:8px;font-size:11px;color:#9ca3af;">Nenhum tipo encontrado</div>');
+      updateDevTipoLabel();
+    }
+    function selectAllDevTipos(all) { document.querySelectorAll('#devTipoMenu input[type="checkbox"]').forEach(ch => { ch.checked = all; }); onDevTipoCheckboxChange(); }
+    function onDevTipoCheckboxChange() {
+      const checks = [...document.querySelectorAll('#devTipoMenu input[type="checkbox"]')];
+      const chosen = checks.filter(ch => ch.checked).map(ch => ch.value);
+      SELECTED_DEV_TIPOS = chosen.length === checks.length ? [] : chosen;
+      updateDevTipoLabel();
+      renderDevolucoes();
+    }
+    function updateDevTipoLabel() {
+      const lbl = document.getElementById('devTipoLabel'), btn = document.getElementById('devTipoBtn');
+      if (!lbl || !btn) return;
+      lbl.textContent = !SELECTED_DEV_TIPOS.length ? 'Todos' : (SELECTED_DEV_TIPOS.length === 1 ? SELECTED_DEV_TIPOS[0] : `${SELECTED_DEV_TIPOS.length} selecionados`);
+      btn.style.borderColor = SELECTED_DEV_TIPOS.length ? 'var(--accent-cyan)' : 'var(--border)';
+    }
+
+    function initFilters() {
+      const blocosPadrao = ['SECOS', 'HORTIFRUTI', 'FRIOS'];
+      const todasFiliais = [
+        ...RAW.formDevolucao.map(r => getField(r, ['Filial:', 'Filial', 'CD'])),
+        ...RAW.formAudExterna.map(r => getField(r, ['Filial:', 'Filial', 'CD'])),
+        ...RAW.baseCargasExterna.map(r => getField(r, ['Filial:', 'Filial', 'CD'])),
+        ...RAW.formAudLoja.map(r => getField(r, ['Filial:', 'Filial', 'CD'])),
+        ...RAW.formAudAereo.map(r => getField(r, ['Filial:', 'Filial', 'CD'])),
+        ...RAW.itensAereo.map(r => getField(r, ['Filial', 'Filial:', 'CD'])),
+        ...RAW.baseAudCDs.map(r => getField(r, ['Filial:', 'Filial', 'CD'])),
+        ...RAW.baseAudRecebimento.map(r => getField(r, ['Filial:', 'Filial', 'Origem:', 'CD'])),
+        ...RAW.baseAudCargasAleatorias.map(r => getField(r, ['Filial:', 'Filial', 'Origem:', 'CD'])),
+        ...RAW.baseAudValidade.map(r => getField(r, ['Filial:', 'Filial', 'CD'])),
+        ...RAW.baseSemGiro90d.map(r => getField(r, ['Filial:', 'Filial', 'CD']))
+      ];
+      const todosBlocos = [
+        ...blocosPadrao,
+        ...RAW.formDevolucao.map(r => getField(r, ['Bloco:', 'Bloco'])),
+        ...RAW.formAudExterna.map(r => getField(r, ['Bloco:', 'Bloco'])),
+        ...RAW.formAudLoja.map(r => getField(r, ['Bloco:', 'Bloco'])),
+        ...RAW.formAudAereo.map(r => getField(r, ['Bloco:', 'Bloco'])),
+        ...RAW.baseAudCDs.map(r => getField(r, ['Bloco:', 'Bloco'])),
+        ...RAW.baseAudRecebimento.map(r => getField(r, ['Bloco:', 'Bloco'])),
+        ...RAW.baseAudCargasAleatorias.map(r => getField(r, ['Bloco:', 'Bloco'])),
+        ...RAW.baseAudValidade.map(r => getField(r, ['Bloco:', 'Bloco'])),
+        ...RAW.baseSemGiro90d.map(r => getField(r, ['Bloco:', 'Bloco']))
+      ];
+
+      buildDevTipoMultiSelect(RAW.formDevolucao.map(r => getField(r, ['Tipo de ocorrência:', 'Motivo da devolução:', 'Tipo de ocorrência'])));
+      populateSelect('devTransp', RAW.formDevolucao.map(r => getField(r, ['Transportadora:', 'Transportadora'])));
+      populateSelect('devStatus', RAW.formDevolucao.map(r => getField(r, ['Status:', 'Status'])));
+      populateSelect('devMotorista', RAW.formDevolucao.map(r => getField(r, ['Nome do motorista:', 'Motorista:'])));
+      populateSelect('devProduto', RAW.formDevolucao.map(r => {
+        const cod = normStr(getField(r, ['Código do produto:', 'Código:']));
+        const desc = normStr(getField(r, ['Descrição:', 'Descrição do item:']));
+        return cod && desc ? `${cod} - ${desc}` : (desc || cod);
+      }));
+
+      ['devFilial','extFilial','lojaFilial','aerFilial','recFilial','aleFilial','valFilial','giroFilial'].forEach(id => populateSelect(id, todasFiliais));
+      ['devBloco','extBloco','lojaBloco','aerBloco','recBloco','aleBloco','valBloco','giroBloco'].forEach(id => populateSelect(id, todosBlocos, blocosPadrao));
+
+      populateSelect('lojaExpedicao', RAW.formAudLoja.map(r => getField(r, ['Tipo de expedição:', 'Tipo de expedição'])));
+      populateSelect('recTipoDiv', RAW.baseAudRecebimento.map(r => getField(r, ['Tipo de divergência:', 'Tipo de divergência'])));
+      populateSelect('aleDestino', RAW.baseAudCargasAleatorias.map(r => getField(r, ['Destino:', 'Destino'])));
+      populateSelect('giroOcorrencia', RAW.baseSemGiro90d.map(r => getField(r, ['Tipo de ocorrência:', 'Tipo de ocorrência'])));
+    }
+
+    function resetDevFilters() { ['devFilial','devBloco','devStart','devEnd','devTransp','devStatus','devMotorista','devProduto'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; }); SELECTED_DEV_TIPOS = []; selectAllDevTipos(false); clearTabFilters('devolucoes'); }
+    function renderDevolucoes() {
+      const fFilial = document.getElementById('devFilial').value, fBloco = document.getElementById('devBloco').value, fStart = document.getElementById('devStart').value, fEnd = document.getElementById('devEnd').value, fTransp = document.getElementById('devTransp').value, fStatus = document.getElementById('devStatus').value, fMot = document.getElementById('devMotorista').value, fProd = document.getElementById('devProduto').value, cf = TAB_FILTERS.devolucoes;
+      const rows = (RAW.formDevolucao || []).filter(r => {
+        if (!matchesFilterVal(getField(r, ['Filial:', 'Filial', 'CD']), fFilial)) return false;
+        if (!matchesFilterVal(getField(r, ['Bloco:', 'Bloco']), fBloco)) return false;
+        const dt = parseDateISO(getField(r, ['Data:', 'Data da devolução:', 'Carimbo de data/hora']));
+        if (fStart && dt && dt < fStart) return false; if (fEnd && dt && dt > fEnd) return false;
+        if (cf.ym && (!dt || dt.slice(0, 7) !== cf.ym)) return false;
+        const tipoVal = normStr(getField(r, ['Tipo de ocorrência:', 'Motivo da devolução:']));
+        if (SELECTED_DEV_TIPOS.length > 0 && !SELECTED_DEV_TIPOS.includes(tipoVal)) return false;
+        if (!matchesTabTipo('devolucoes', tipoVal.toUpperCase(), true)) return false;
+        if (fTransp && normStr(getField(r, ['Transportadora:', 'Transportadora'])) !== fTransp) return false;
+        const stVal = normStr(getField(r, ['Status:', 'Status', 'Situação:', 'Situação']));
+        return !(fStatus && stVal !== fStatus);
+      });
+      let vlrTotal = 0, vlrFalta = 0, vlrSobra = 0, vlrAvaria = 0, vlrQual = 0, vlrDescTransp = 0, vlrFatTransp = 0, vlrPendFat = 0, vlrErroCd = 0;
+      const tipoCounts = {}, pendentes = [];
+      rows.forEach(r => {
+        const vlr = parseNum(getField(r, ['Valor total:', 'Valor Total:', 'Valor:'])), qtd = parseNum(getField(r, ['Quantidade:', 'Qtd:'])), tipo = normStr(getField(r, ['Tipo de ocorrência:', 'Motivo da devolução:'])) || 'Outros', resp = normStr(getField(r, ['Responsabilidade:', 'Responsabilidade'])).toUpperCase(), status = normStr(getField(r, ['Status:', 'Status', 'Situação:', 'Situação'])).toUpperCase(), dt = parseDateISO(getField(r, ['Data:', 'Data da devolução:', 'Carimbo de data/hora']));
+        vlrTotal += vlr; const tUp = tipo.toUpperCase();
+        if (tUp.includes('FALTA')) vlrFalta += vlr; else if (tUp.includes('SOBRA')) vlrSobra += vlr; else if (tUp.includes('AVARIA')) vlrAvaria += vlr; else if (tUp.includes('QUALIDADE') || tUp.includes('VENCID')) vlrQual += vlr;
+        tipoCounts[tipo] = (tipoCounts[tipo] || 0) + 1;
+        const nfFatRaw = normStr(getField(r, ['NÚMERO DA NOTA FISCAL FATURADA:', 'Número da nota fiscal faturada:', 'NF faturada:']));
+        const temNfFaturada = parseNum(nfFatRaw) > 0 || (nfFatRaw !== '' && nfFatRaw !== '0' && nfFatRaw !== '-');
+        if (resp.includes('TRANSPORTADORA')) { vlrDescTransp += vlr; if (temNfFaturada) vlrFatTransp += vlr; else vlrPendFat += vlr; }
+        else if (temNfFaturada) vlrFatTransp += vlr; else if (resp.includes('CD') || resp.includes('PERDA')) vlrErroCd += vlr;
+        if (status.includes('ANÁLISE') || status.includes('ANALISE') || status.includes('PENDENTE')) pendentes.push({ dt, tipo, qtd, vlr });
+      });
+      document.getElementById('devKpiQtd').textContent = fmtInt(rows.length); document.getElementById('devKpiTotal').textContent = fmtBRL(vlrTotal); document.getElementById('devKpiFalta').textContent = fmtBRL(vlrFalta); document.getElementById('devKpiSobra').textContent = fmtBRL(vlrSobra); document.getElementById('devKpiAvaria').textContent = fmtBRL(vlrAvaria); document.getElementById('devKpiQualidade').textContent = fmtBRL(vlrQual); document.getElementById('devKpiDescTransp').textContent = fmtBRL(vlrDescTransp); document.getElementById('devKpiFatTransp').textContent = fmtBRL(vlrFatTransp); document.getElementById('devKpiPendFat').textContent = fmtBRL(vlrPendFat); document.getElementById('devKpiErroCd').textContent = fmtBRL(vlrErroCd); document.getElementById('devKpiPctCd').textContent = fmtPct(vlrTotal > 0 ? (vlrErroCd / vlrTotal) * 100 : 0); document.getElementById('devKpiPctTransp').textContent = fmtPct(vlrTotal > 0 ? (vlrDescTransp / vlrTotal) * 100 : 0);
+      const tLabels = Object.keys(tipoCounts), tVals = Object.values(tipoCounts);
+      document.getElementById('devDonutTotal').textContent = 'Total: ' + fmtInt(rows.length);
+      renderChart('chartDevTipos', { type: 'doughnut', data: { labels: tLabels, datasets: [{ data: tVals, backgroundColor: ['#0077c8', '#e11d24', '#f59e0b', '#10b981', '#8b5cf6', '#64748b'], borderWidth: 1.5, borderColor: '#181b20' }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '52%', plugins: { legend: { position: 'right', labels: { color: '#d1d5db', font: { size: 10 } } }, datalabels: { display: false } } } });
+      document.getElementById('devPendCount').textContent = `${pendentes.length} em análise`;
+      document.getElementById('tblDevPendentes').innerHTML = pendentes.slice(0, 30).map(p => `<tr><td>${fmtDateBR(p.dt)}</td><td>${p.tipo}</td><td class="num">${fmtInt(p.qtd)}</td><td class="num">${fmtBRL(p.vlr)}</td></tr>`).join('') || '<tr><td colspan="4" style="text-align:center;color:#6b7280;">Nenhuma análise pendente no recorte</td></tr>';
+      const motRows = rows.filter(r => !fMot || normStr(getField(r, ['Nome do motorista:', 'Motorista:'])) === fMot);
+      const monthlyMap = {}, yearsSet = new Set();
+      motRows.forEach(r => { const dt = parseDateISO(getField(r, ['Data:', 'Data da devolução:', 'Carimbo de data/hora'])); if (!dt) return; const ym = dt.slice(0, 7); yearsSet.add(dt.slice(0, 4)); if (!monthlyMap[ym]) monthlyMap[ym] = { ym, yr: dt.slice(0, 4), m: parseInt(dt.slice(5, 7), 10), vlr: 0, qtd: 0 }; monthlyMap[ym].vlr += parseNum(getField(r, ['Valor total:', 'Valor Total:'])); monthlyMap[ym].qtd += 1; });
+      const multiYear = yearsSet.size > 1, sortedMonths = Object.values(monthlyMap).sort((a, b) => a.ym.localeCompare(b.ym)), mLabels = sortedMonths.map(item => multiYear ? `${MESES_CURTO[item.m - 1]}/${item.yr.slice(2)}` : MESES_PT[item.m - 1]);
+      renderChart('chartDevMotValor', { type: 'line', data: { labels: mLabels, datasets: [{ data: sortedMonths.map(x => x.vlr), borderColor: '#0095ff', backgroundColor: 'rgba(0,149,255,0.15)', tension: 0.25, pointRadius: 4, fill: true }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, datalabels: { display: false } } } });
+      renderChart('chartDevMotQtd', { type: 'line', data: { labels: mLabels, datasets: [{ data: sortedMonths.map(x => x.qtd), borderColor: '#38bdf8', backgroundColor: 'rgba(56,189,248,0.15)', tension: 0.25, pointRadius: 4, fill: true }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, datalabels: { display: false } } } });
+      let motQtdSum = 0, motVlrSum = 0;
+      document.getElementById('tblDevMotoristas').innerHTML = motRows.map(r => { const dt = parseDateISO(getField(r, ['Data:', 'Data da devolução:', 'Carimbo de data/hora'])); const carga = normStr(getField(r, ['Nº DA CARGA:', 'Número da carga:', 'CARGA'])); const mot = normStr(getField(r, ['Nome do motorista:', 'Motorista:'])); const desc = normStr(getField(r, ['Descrição:', 'Descrição do item:'])); const qtd = parseNum(getField(r, ['Quantidade:', 'Qtd:'])); const vlr = parseNum(getField(r, ['Valor total:', 'Valor Total:'])); motQtdSum += qtd; motVlrSum += vlr; return `<tr><td>${fmtDateBR(dt)}</td><td>${carga}</td><td>${mot}</td><td>${desc}</td><td class="num">${fmtInt(qtd)}</td><td class="num">${fmtBRL(vlr)}</td></tr>`; }).join('');
+      document.getElementById('tfootDevMotoristas').innerHTML = `<tr><td colspan="4">Total</td><td class="num">${fmtInt(motQtdSum)}</td><td class="num">${fmtBRL(motVlrSum)}</td></tr>`;
+      const prodRows = rows.filter(r => { if (!fProd) return true; const cod = normStr(getField(r, ['Código do produto:', 'Código:'])); const desc = normStr(getField(r, ['Descrição:', 'Descrição do item:'])); return (cod && desc ? `${cod} - ${desc}` : (desc || cod)) === fProd; });
+      const transpList = [], cdList = []; let tQtd = 0, tVlr = 0, cQtd = 0, cVlr = 0;
+      prodRows.forEach(r => {
+        const dt = parseDateISO(getField(r, ['Data:', 'Data da devolução:', 'Carimbo de data/hora'])), mIdx = dt ? parseInt(dt.slice(5, 7), 10) : 0, mes = mIdx ? MESES_PT[mIdx - 1].toUpperCase() : '', motDev = normStr(getField(r, ['Tipo de ocorrência:', 'Motivo da devolução:'])), resp = normStr(getField(r, ['Responsabilidade:'])).toUpperCase(), desc = normStr(getField(r, ['Descrição:', 'Descrição do item:'])), qtd = parseNum(getField(r, ['Quantidade:', 'Qtd:'])), vlr = parseNum(getField(r, ['Valor total:', 'Valor Total:'])), motorista = normStr(getField(r, ['Nome do motorista:', 'Motorista:'])), auditor = normStr(getField(r, ['Fiscal da auditoria:', 'Auditor:', 'Auditor'])) || '-';
+        const trHtml = `<tr><td>${fmtDateBR(dt)}</td><td>${mes}</td><td>${motDev}</td><td>${resp}</td><td>${desc}</td><td class="num">${fmtInt(qtd)}</td><td class="num">${fmtBRL(vlr)}</td><td>${motorista}</td><td>${auditor}</td></tr>`;
+        if (resp.includes('TRANSPORTADORA')) { transpList.push(trHtml); tQtd += qtd; tVlr += vlr; } else if (resp.includes('CD') || resp.includes('PERDA')) { cdList.push(trHtml); cQtd += qtd; cVlr += vlr; }
+      });
+      document.getElementById('tblDevProdTransp').innerHTML = transpList.join('') || '<tr><td colspan="9" style="text-align:center;color:#6b7280;">Sem registros para transportadora</td></tr>';
+      document.getElementById('tfootDevProdTransp').innerHTML = `<tr><td colspan="5">Total</td><td class="num">${fmtInt(tQtd)}</td><td class="num">${fmtBRL(tVlr)}</td><td colspan="2"></td></tr>`;
+      document.getElementById('tblDevProdCd').innerHTML = cdList.join('') || '<tr><td colspan="9" style="text-align:center;color:#6b7280;">Sem registros de perda</td></tr>';
+      document.getElementById('tfootDevProdCd').innerHTML = `<tr><td colspan="5">Total</td><td class="num">${fmtInt(cQtd)}</td><td class="num">${fmtBRL(cVlr)}</td><td colspan="2"></td></tr>`;
+      reapplyActiveSorts();
+    }
+
+    function resetExtFilters() { ['extFilial','extBloco','extStart','extEnd'].forEach(id => document.getElementById(id).value = ''); clearTabFilters('externa'); }
+    function renderExterna() {
+      const fFilial = document.getElementById('extFilial').value, fBloco = document.getElementById('extBloco').value, fStart = document.getElementById('extStart').value, fEnd = document.getElementById('extEnd').value, cf = TAB_FILTERS.externa;
+      const scopeRows = (RAW.formAudExterna || []).filter(r => { if (!matchesFilterVal(getField(r, ['Filial:', 'Filial', 'CD']), fFilial)) return false; if (!matchesFilterVal(getField(r, ['Bloco:', 'Bloco']), fBloco)) return false; const dt = parseDateISO(getField(r, ['Data da auditoria:', 'Carimbo de data/hora'])); if (fStart && dt && dt < fStart) return false; if (fEnd && dt && dt > fEnd) return false; return !(cf.ym && (!dt || dt.slice(0, 7) !== cf.ym)); });
+      const chavesAudSet = new Set();
+      scopeRows.forEach(r => { extrairChavesCarga(getField(r, ['Número da carga:', 'Nº DA CARGA:', 'Carga'])).forEach(k => chavesAudSet.add(k)); });
+      const rows = scopeRows.filter(r => { const tipoRaw = normStr(getField(r, ['Tipo de ocorrência:'])), tUp = tipoRaw.toUpperCase(), vlrD = parseNum(getField(r, ['Valor da divergência:'])); if (!matchesTabTipo('externa', tUp, (!tUp.includes('SEM') && tUp !== '') || vlrD > 0)) return false; return !(cf.extAuditor && (normStr(getField(r, ['Fiscal da auditoria:'])) || 'Não informado') !== cf.extAuditor); });
+      const cargasFiltered = (RAW.baseCargasExterna || []).filter(c => { if (!matchesFilterVal(getField(c, ['Filial:', 'Filial', 'CD']), fFilial)) return false; if (!matchesFilterVal(getField(c, ['Bloco:', 'Bloco']), fBloco)) return false; const dt = parseDateISO(getField(c, ['Data', 'Data da carga:', 'Data da auditoria:', 'Carimbo de data/hora'])); if (fStart && dt && dt < fStart) return false; if (fEnd && dt && dt > fEnd) return false; return !(cf.ym && (!dt || dt.slice(0, 7) !== cf.ym)); });
+      let vlrAuditado = 0, vlrNaoAud = 0, cargasAudCount = 0, cargasNaoAudCount = 0; const cargaValorMap = new Map();
+      cargasFiltered.forEach(c => { const keys = extrairChavesCarga(getField(c, ['Código Carga', 'Carga', 'Número da carga:'])); const matchCarga = [...keys].some(k => chavesAudSet.has(k)); const vlr = parseNum(getField(c, ['Valor Total', 'Valor da carga:', 'Valor'])); keys.forEach(k => { if (!cargaValorMap.has(k)) cargaValorMap.set(k, vlr); }); const status = normStr(getField(c, ['Status', 'Auditada', 'Situação'])).toUpperCase(); const flagStatus = status.includes('AUDIT') || status.includes('CONFER') || status === 'OK' || status === 'SIM'; if (flagStatus || matchCarga) { vlrAuditado += vlr; cargasAudCount += 1; } else { vlrNaoAud += vlr; cargasNaoAudCount += 1; } });
+      let vlrDivTotal = 0; const audStats = {}, tipoCounts = { 'Sem ocorrências': 0, 'Sobra': 0, 'Falta': 0, 'Avaria': 0 }, confMap = {}, audErrMap = {}, itemMap = {};
+      rows.forEach(r => {
+        const carga = normStr(getField(r, ['Número da carga:', 'Nº DA CARGA:', 'Carga'])).toUpperCase(), tipoRaw = normStr(getField(r, ['Tipo de ocorrência:'])), tUp = tipoRaw.toUpperCase();
+        let tipoCat = 'Sem ocorrências'; if (tUp.includes('SOBRA')) tipoCat = 'Sobra'; else if (tUp.includes('FALTA')) tipoCat = 'Falta'; else if (tUp.includes('AVARIA')) tipoCat = 'Avaria';
+        tipoCounts[tipoCat] = (tipoCounts[tipoCat] || 0) + 1;
+        const vlrDiv = parseNum(getField(r, ['Valor da divergência:'])); vlrDivTotal += vlrDiv;
+        const conf = normStr(getField(r, ['Nome do conferente:'])) || 'Não informado', auditor = normStr(getField(r, ['Fiscal da auditoria:'])) || 'Não informado';
+        if (!audStats[auditor]) audStats[auditor] = { aud: auditor, allCargas: new Set(), errCargas: new Set(), totCargas: 0, vlrAud: 0, vlrDiv: 0 };
+        audStats[auditor].vlrDiv += vlrDiv;
+        if (carga && !audStats[auditor].allCargas.has(carga)) { audStats[auditor].allCargas.add(carga); audStats[auditor].totCargas = audStats[auditor].allCargas.size; for (const k of extrairChavesCarga(carga)) { if (cargaValorMap.has(k)) { audStats[auditor].vlrAud += cargaValorMap.get(k); break; } } }
+        if (tipoCat !== 'Sem ocorrências' || vlrDiv > 0) {
+          if (!confMap[conf]) confMap[conf] = { conf, erros: 0, vlr: 0 }; confMap[conf].erros += 1; confMap[conf].vlr += vlrDiv;
+          if (!audErrMap[auditor]) audErrMap[auditor] = new Set(); if (carga) { audErrMap[auditor].add(carga); audStats[auditor].errCargas.add(carga); }
+          const cod = normStr(getField(r, ['Código do produto:'])), desc = normStr(getField(r, ['Descrição do item:'])), qtd = parseNum(getField(r, ['Quantidade:'])), ikey = `${cod}|${desc}|${conf}`;
+          if (!itemMap[ikey]) itemMap[ikey] = { cod, desc, qtd: 0, conf, oc: 0, vlr: 0 }; itemMap[ikey].qtd += qtd; itemMap[ikey].oc += 1; itemMap[ikey].vlr += vlrDiv;
+        }
+      });
+      const pctErros = vlrAuditado > 0 ? (vlrDivTotal / vlrAuditado) * 100 : 0, acuracidade = vlrAuditado > 0 ? Math.max(0, 100 - pctErros) : 100;
+      document.getElementById('extVlrAuditado').textContent = fmtBRL(vlrAuditado, 0); document.getElementById('extCargasAudCount').textContent = `${fmtInt(cargasAudCount)} cargas auditadas`; document.getElementById('extVlrDiv').textContent = fmtBRL(vlrDivTotal, 0); document.getElementById('extVlrNaoAud').textContent = fmtBRL(vlrNaoAud, 0); document.getElementById('extCargasNaoAudCount').textContent = `${fmtInt(cargasNaoAudCount)} cargas não auditadas`; document.getElementById('extAcuracidade').textContent = fmtPct(acuracidade); document.getElementById('extPctErros').textContent = fmtPct(pctErros); document.getElementById('extDonutTotal').textContent = 'Total: ' + fmtInt(rows.length);
+      renderChart('chartExtResultado', { type: 'doughnut', data: { labels: Object.keys(tipoCounts), datasets: [{ data: Object.values(tipoCounts), backgroundColor: ['#0077c8', '#64748b', '#e11d24', '#f59e0b'], borderWidth: 1.5, borderColor: '#181b20' }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '54%', plugins: { legend: { position: 'bottom', labels: { color: '#d1d5db' } }, datalabels: { display: false } } } });
+      const audSorted = Object.entries(audErrMap).map(([name, setCargas]) => ({ name, qtd: setCargas.size })).sort((a, b) => b.qtd - a.qtd).slice(0, 10);
+      renderChart('chartExtAuditores', { type: 'bar', data: { labels: audSorted.map(a => a.name), datasets: [{ data: audSorted.map(a => a.qtd), backgroundColor: '#eab308', borderRadius: 4 }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, datalabels: barDataLabelsConfig('y', 0, 'int') } } });
+      const audBase = Object.values(audStats).filter(a => a.aud !== 'Não informado').map(a => ({ aud: a.aud, pctCargas: a.totCargas > 0 ? Number(((a.errCargas.size / a.totCargas) * 100).toFixed(2)) : 0, pctValor: a.vlrAud > 0 ? Number(((a.vlrDiv / a.vlrAud) * 100).toFixed(2)) : 0, semOc: Math.max(0, a.totCargas - a.errCargas.size) }));
+      renderChart('chartExtAudPctCargas', { type: 'bar', data: { labels: audBase.map(a => a.aud), datasets: [{ data: audBase.map(a => a.pctCargas), backgroundColor: '#38bdf8', borderRadius: 4 }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, datalabels: barDataLabelsConfig('y', 0, 'pct') } } });
+      renderChart('chartExtAudPctValor', { type: 'bar', data: { labels: audBase.map(a => a.aud), datasets: [{ data: audBase.map(a => a.pctValor), backgroundColor: '#10b981', borderRadius: 4 }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, datalabels: barDataLabelsConfig('y', 0, 'pct') } } });
+      renderChart('chartExtAudSemOc', { type: 'bar', data: { labels: audBase.map(a => a.aud), datasets: [{ data: audBase.map(a => a.semOc), backgroundColor: '#8b5cf6', borderRadius: 4 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, datalabels: barDataLabelsConfig('x', 0, 'int') } } });
+      const confList = Object.values(confMap).sort((a, b) => b.erros - a.erros), totConfErros = confList.reduce((s, x) => s + x.erros, 0), totConfVlr = confList.reduce((s, x) => s + x.vlr, 0);
+      document.getElementById('tblExtConferentes').innerHTML = confList.map(c => `<tr><td>${c.conf}</td><td class="num">${fmtInt(c.erros)}</td><td class="num">${fmtBRL(c.vlr)}</td><td class="num">${fmtPct(totConfVlr > 0 ? (c.vlr / totConfVlr) * 100 : 0)}</td></tr>`).join('');
+      document.getElementById('tfootExtConferentes').innerHTML = `<tr><td>Total</td><td class="num">${fmtInt(totConfErros)}</td><td class="num">${fmtBRL(totConfVlr)}</td><td class="num">100,00%</td></tr>`;
+      const itensList = Object.values(itemMap).sort((a, b) => b.vlr - a.vlr);
+      document.getElementById('tblExtItens').innerHTML = itensList.map(i => `<tr><td>${i.cod}</td><td>${i.desc}</td><td class="num">${fmtInt(i.qtd)}</td><td>${i.conf}</td><td class="num">${fmtInt(i.oc)}</td><td class="num">${fmtBRL(i.vlr)}</td></tr>`).join('');
+      document.getElementById('tfootExtItens').innerHTML = `<tr><td colspan="2">Total</td><td class="num">${fmtInt(itensList.reduce((s, x) => s + x.qtd, 0))}</td><td></td><td class="num">${fmtInt(itensList.reduce((s, x) => s + x.oc, 0))}</td><td class="num">${fmtBRL(itensList.reduce((s, x) => s + x.vlr, 0))}</td></tr>`;
+      reapplyActiveSorts();
+    }
+
+    function resetLojaFilters() { ['lojaFilial','lojaBloco','lojaStart','lojaEnd','lojaExpedicao'].forEach(id => document.getElementById(id).value = ''); renderLoja(); }
+    function calcLojaMetrics(subset) {
+      const paletesTot = new Set(), paletesDiv = new Set(); let volAud = 0, volFaltas = 0, volSobras = 0, volOutrosErr = 0;
+      subset.forEach((r, idx) => { const etq = normStr(getField(r, ['Número da etiqueta máster:'])) || `ROW_${idx}`, vAud = parseNum(getField(r, ['Quantidade volume auditados:'])), vErrAbs = Math.abs(parseNum(getField(r, ['Quantidade volume auditados com erro:']))), tipo = normStr(getField(r, ['Tipo de ocorrência:'])).toUpperCase(); paletesTot.add(etq); volAud += vAud; if (tipo.startsWith('FALTA')) { volFaltas += vErrAbs; if (vErrAbs > 0) paletesDiv.add(etq); } else if (tipo.startsWith('SOBRA')) { volSobras += vErrAbs; if (vErrAbs > 0) paletesDiv.add(etq); } else if (!tipo.includes('SEM') && vErrAbs > 0) { volOutrosErr += vErrAbs; paletesDiv.add(etq); } });
+      const volDiv = volFaltas + volSobras + volOutrosErr, acBruta = volAud > 0 ? Math.max(0, ((volAud - volDiv) / volAud) * 100) : 100, acLiquida = volAud > 0 ? Math.max(0, ((volAud - (Math.abs(volSobras - volFaltas) + volOutrosErr)) / volAud) * 100) : 100;
+      return { paletesAud: paletesTot.size, paletesDiv: paletesDiv.size, volAud, volDiv, volFaltas, volSobras, acBruta, acLiquida };
+    }
+    function renderLoja() {
+      const fFilial = document.getElementById('lojaFilial').value, fBloco = document.getElementById('lojaBloco').value, fStart = document.getElementById('lojaStart').value, fEnd = document.getElementById('lojaEnd').value, fExp = document.getElementById('lojaExpedicao').value;
+      const baseFiltered = (RAW.formAudLoja || []).filter(r => { const dt = parseDateISO(getField(r, ['Data da auditoria:', 'Carimbo de data/hora'])); if (fStart && dt && dt < fStart) return false; if (fEnd && dt && dt > fEnd) return false; if (!matchesFilterVal(getField(r, ['Filial:', 'Filial', 'CD']), fFilial)) return false; return !(fExp && normStr(getField(r, ['Tipo de expedição:'])) !== fExp); });
+      const rows = baseFiltered.filter(r => matchesFilterVal(getField(r, ['Bloco:', 'Bloco']), fBloco));
+      const m = calcLojaMetrics(rows);
+      document.getElementById('lojaPaletesAud').textContent = fmtInt(m.paletesAud); document.getElementById('lojaPaletesDiv').textContent = fmtInt(m.paletesDiv); document.getElementById('lojaVolAud').textContent = fmtInt(m.volAud); document.getElementById('lojaVolDiv').textContent = fmtInt(m.volDiv); document.getElementById('lojaVolFaltas').textContent = fmtInt(m.volFaltas); document.getElementById('lojaVolSobras').textContent = fmtInt(m.volSobras); document.getElementById('lojaAcBruta').textContent = fmtPct(m.acBruta); document.getElementById('lojaAcLiquida').textContent = fmtPct(m.acLiquida);
+      const volOk = Math.max(0, m.volAud - m.volDiv); document.getElementById('lojaVolChartTotal').textContent = 'Total: ' + fmtInt(m.volAud);
+      renderChart('chartLojaVolumes', { type: 'bar', data: { labels: ['Sem ocorrência', 'Sobras', 'Faltas'], datasets: [{ data: [volOk, m.volSobras, m.volFaltas], backgroundColor: ['#0095ff', '#eab308', '#e11d24'], borderRadius: 4 }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, datalabels: barDataLabelsConfig('y', m.volAud, 'int') } } });
+      renderChart('chartLojaVolPizza', { type: 'doughnut', data: { labels: ['Sem erros', 'Com erros'], datasets: [{ data: [volOk, m.volDiv], backgroundColor: ['#0095ff', '#1e3a8a'], borderWidth: 1.5, borderColor: '#181b20' }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '54%', plugins: { legend: { position: 'bottom', labels: { color: '#d1d5db' } }, datalabels: { display: false } } } });
+      const palOk = Math.max(0, m.paletesAud - m.paletesDiv); document.getElementById('lojaPalChartTotal').textContent = 'Total: ' + fmtInt(m.paletesAud);
+      renderChart('chartLojaPaletes', { type: 'doughnut', data: { labels: ['OK', 'Divergência'], datasets: [{ data: [palOk, m.paletesDiv], backgroundColor: ['#0095ff', '#e11d24'], borderWidth: 1.5, borderColor: '#181b20' }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '54%', plugins: { legend: { position: 'bottom', labels: { color: '#d1d5db' } }, datalabels: { display: false } } } });
+      ['SECOS', 'HORTIFRUTI', 'FRIOS'].forEach(bloco => {
+        const bRows = baseFiltered.filter(r => normStr(getField(r, ['Bloco:'])).toUpperCase() === bloco), idMap = { SECOS: 'Secos', HORTIFRUTI: 'Horti', FRIOS: 'Frios' }[bloco], byFil = {};
+        bRows.forEach(r => { const f = normStr(getField(r, ['Filial:'])) || 'CD'; (byFil[f] = byFil[f] || []).push(r); });
+        document.getElementById('tblLoja' + idMap).innerHTML = Object.keys(byFil).sort().map(f => { const bm = calcLojaMetrics(byFil[f]); return `<tr><td>${f}</td><td class="num">${fmtInt(bm.volAud)}</td><td class="num">${fmtInt(bm.volDiv)}</td><td class="num">${fmtPct(bm.acBruta)}</td><td class="num">${fmtPct(bm.acLiquida)}</td></tr>`; }).join('') || '<tr><td colspan="5" style="text-align:center;color:#6b7280;">Sem dados</td></tr>';
+        const tot = calcLojaMetrics(bRows);
+        document.getElementById('tfootLoja' + idMap).innerHTML = `<tr><td>Total</td><td class="num">${fmtInt(tot.volAud)}</td><td class="num">${fmtInt(tot.volDiv)}</td><td class="num">${fmtPct(tot.acBruta)}</td><td class="num">${fmtPct(tot.acLiquida)}</td></tr>`;
+      });
+      const sepMap = {};
+      rows.forEach(r => { const filial = normStr(getField(r, ['Filial:', 'Filial'])) || 'CD', sep = normStr(getField(r, ['Separador:', 'Nome do separador:', 'Separador'])) || 'Não informado', tipoSep = normStr(getField(r, ['Tipo de separação:', 'Tipo de expedição:', 'Bloco:'])) || '-', vAud = parseNum(getField(r, ['Quantidade volume auditados:'])), vErr = Math.abs(parseNum(getField(r, ['Quantidade volume auditados com erro:']))), vlrErr = parseNum(getField(r, ['Valor da divergência:'])), key = `${filial}|${sep}|${tipoSep}`; if (!sepMap[key]) sepMap[key] = { filial, sep, vlrErr: 0, volTot: 0, volErr: 0, tipoSep }; sepMap[key].vlrErr += vlrErr; sepMap[key].volTot += vAud; sepMap[key].volErr += vErr; });
+      const sepList = Object.values(sepMap).filter(x => x.volErr > 0 || x.vlrErr > 0).sort((a, b) => b.volErr - a.volErr);
+      let sVlr = 0, sVolTot = 0, sVolErr = 0;
+      document.getElementById('tblLojaSeparadores').innerHTML = sepList.map(x => { sVlr += x.vlrErr; sVolTot += x.volTot; sVolErr += x.volErr; const pct = x.volTot > 0 ? (x.volErr / x.volTot) * 100 : 0; return `<tr><td>${x.filial}</td><td>${x.sep}</td><td class="num">${fmtBRL(x.vlrErr)}</td><td class="num">${fmtInt(x.volTot)}</td><td class="num">${fmtInt(x.volErr)}</td><td class="num">${fmtPct(pct)}</td><td>${x.tipoSep}</td></tr>`; }).join('') || '<tr><td colspan="7" style="text-align:center;color:#6b7280;">Sem divergências</td></tr>';
+      document.getElementById('tfootLojaSeparadores').innerHTML = `<tr><td colspan="2">Total</td><td class="num">${fmtBRL(sVlr)}</td><td class="num">${fmtInt(sVolTot)}</td><td class="num">${fmtInt(sVolErr)}</td><td class="num">${fmtPct(sVolTot > 0 ? (sVolErr / sVolTot) * 100 : 0)}</td><td></td></tr>`;
+      reapplyActiveSorts();
+    }
+
+    function resetAerFilters() { ['aerFilial','aerBloco','aerTipo','aerBusca','aerStart','aerEnd'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; }); clearTabFilters('aereo'); }
+    function buildCatalogoProdutosLookup(prodRows) {
+      const map = new Map();
+      (prodRows || []).forEach(p => { const codRaw = normStr(getField(p, ['Código Produto', 'Codigo_Produto', 'Código'])); if (!codRaw) return; const cod = codRaw.replace(/^0+/, '') || '0', dtIso = parseDateISO(getField(p, ['Data_Vigencia', 'Data Vigencia', 'Data'])), desc = normStr(getField(p, ['Produto', 'Descrição'])), custo = parseNum(getField(p, ['Custo Liq. Unitário', 'Custo_Unitario'])); if (!map.has(cod)) map.set(cod, []); map.get(cod).push({ dtIso, desc, custo }); });
+      for (const list of map.values()) list.sort((a, b) => (a.dtIso || '').localeCompare(b.dtIso || ''));
+      return map;
+    }
+    function lookupProduto(prodMap, codRaw, dtAudIso) {
+      if (!prodMap || !codRaw) return null; const cod = String(codRaw).trim().replace(/^0+/, '') || '0', list = prodMap.get(cod);
+      if (!list || !list.length) return null; if (!dtAudIso) return list[list.length - 1];
+      let chosen = null; for (const item of list) if (!item.dtIso || item.dtIso <= dtAudIso) chosen = item; return chosen || list[list.length - 1];
+    }
+    function extrairItensAereo(audRows, itensRows, prodMap) {
+      if (Array.isArray(itensRows) && itensRows.length > 0) return itensRows.map(r => { const dtIso = parseDateISO(getField(r, ['Data_Auditoria', 'Data da auditoria:', 'Data'])), filial = normStr(getField(r, ['Filial', 'Filial:', 'CD'])), matricula = normStr(getField(r, ['Matricula_Fiscal', 'Matricula do fiscal:'])), endereco = normStr(getField(r, ['Endereco', 'Endereço'])), tipoRaw = normStr(getField(r, ['Tipo_Ocorrencia', 'Tipo'])).toUpperCase(), tipo = tipoRaw.startsWith('S') ? 'SOBRA' : (tipoRaw.startsWith('F') ? 'FALTA' : tipoRaw), codigo = normStr(getField(r, ['Codigo_Produto', 'Código'])), prodInfo = lookupProduto(prodMap, codigo, dtIso), produto = normStr(getField(r, ['Produto', 'Descrição'])) || (prodInfo ? prodInfo.desc : 'CÓDIGO NÃO CADASTRADO'), quantidade = parseNum(getField(r, ['Quantidade', 'Qtd'])), custoUnitario = parseNum(getField(r, ['Custo_Unitario', 'Custo Unit.'])) || (prodInfo ? prodInfo.custo : 0), vlrInformado = parseNum(getField(r, ['Valor_Total', 'Valor Total'])), valorTotal = vlrInformado !== 0 ? vlrInformado : Number((quantidade * custoUnitario).toFixed(2)), statusRaw = normStr(getField(r, ['Status'])).toUpperCase(), semCadastro = statusRaw === 'SEM_CADASTRO' || !prodInfo || produto === 'CÓDIGO NÃO CADASTRADO'; return { dtIso, filial, matricula, endereco, tipo, codigo, produto, quantidade, custoUnitario, valorTotal, semCadastro }; }).filter(x => x.endereco || x.codigo);
+      const parsedList = [];
+      (audRows || []).forEach(r => { const dtIso = parseDateISO(getField(r, ['Data da auditoria:', 'Carimbo de data/hora'])), filial = normStr(getField(r, ['Filial:', 'Filial'])), matricula = normStr(getField(r, ['Matricula do fiscal:', 'Matrícula'])), detalhe = String(getField(r, ['Detalhamento dos endereços e produtos com divergência:']) || '').trim(); if (!detalhe || detalhe === '0') return; detalhe.split(/\r?\n/).map(l => l.trim()).filter(Boolean).forEach(linha => { const partes = linha.split(/\s+/).filter(Boolean); if (partes.length < 4) return; const endereco = partes[0].replace(/\.+$/, ''), sf = partes[1].toUpperCase(); if (sf !== 'S' && sf !== 'F') return; const tipo = sf === 'S' ? 'SOBRA' : 'FALTA', codigo = partes[2].replace(/^0+/, '') || '0', quantidade = parseNum(partes[3]), prodInfo = lookupProduto(prodMap, codigo, dtIso), produto = prodInfo ? prodInfo.desc : 'CÓDIGO NÃO CADASTRADO', custoUnitario = prodInfo ? prodInfo.custo : 0, valorTotal = Number((quantidade * custoUnitario).toFixed(2)); parsedList.push({ dtIso, filial, matricula, endereco, tipo, codigo, produto, quantidade, custoUnitario, valorTotal, semCadastro: !prodInfo }); }); });
+      return parsedList;
+    }
+    function renderAereo() {
+      const fFilial = document.getElementById('aerFilial').value, fBloco = document.getElementById('aerBloco').value, fTipo = document.getElementById('aerTipo').value, fBusca = normStr(document.getElementById('aerBusca').value).toLowerCase(), fStart = document.getElementById('aerStart').value, fEnd = document.getElementById('aerEnd').value, cf = TAB_FILTERS.aereo;
+      const rows = (RAW.formAudAereo || []).filter(r => { if (!matchesFilterVal(getField(r, ['Bloco:', 'Bloco']), fBloco)) return false; const dt = parseDateISO(getField(r, ['Data da auditoria:', 'Carimbo de data/hora'])); if (fStart && dt && dt < fStart) return false; if (fEnd && dt && dt > fEnd) return false; if (cf.ym && (!dt || dt.slice(0, 7) !== cf.ym)) return false; return matchesFilterVal(getField(r, ['Filial:', 'Filial', 'CD']), fFilial); });
+      let ruasTot = 0, endAudTot = 0, sobrasEndTot = 0, faltasEndTot = 0, endDivTot = 0; const byCd = {}, cdMonthMap = {}, allYmSet = new Set(), yearsSet = new Set();
+      rows.forEach(r => { const cd = normStr(getField(r, ['Filial:', 'Filial', 'CD'])) || 'CD', ruas = parseNum(getField(r, ['Quantidade de ruas auditadas:'])), endAud = parseNum(getField(r, ['Soma de endereços auditados:', 'Soma de endereços auditados do aéreo:'])), qtdSobras = parseNum(getField(r, ['Quantidade de endereços com sobras:'])), qtdFaltas = parseNum(getField(r, ['Quantidade de endereços com faltas:'])), endDiv = qtdSobras + qtdFaltas, dt = parseDateISO(getField(r, ['Data da auditoria:', 'Carimbo de data/hora'])); ruasTot += ruas; endAudTot += endAud; sobrasEndTot += qtdSobras; faltasEndTot += qtdFaltas; endDivTot += endDiv; if (!byCd[cd]) byCd[cd] = { cd, auds: 0, ruas: 0, endAud: 0, sobras: 0, faltas: 0, endDiv: 0 }; byCd[cd].auds += 1; byCd[cd].ruas += ruas; byCd[cd].endAud += endAud; byCd[cd].sobras += qtdSobras; byCd[cd].faltas += qtdFaltas; byCd[cd].endDiv += endDiv; if (dt) { const ym = dt.slice(0, 7); yearsSet.add(dt.slice(0, 4)); allYmSet.add(ym); if (!cdMonthMap[cd]) cdMonthMap[cd] = {}; if (!cdMonthMap[cd][ym]) cdMonthMap[cd][ym] = { endAud: 0, endDiv: 0 }; cdMonthMap[cd][ym].endAud += endAud; cdMonthMap[cd][ym].endDiv += endDiv; } });
+      const pctNConf = endAudTot > 0 ? (endDivTot / endAudTot) * 100 : 0, pctAc = Math.max(0, 100 - pctNConf), endPorRua = ruasTot > 0 ? endAudTot / ruasTot : 0;
+      document.getElementById('aerRuas').textContent = fmtInt(ruasTot); document.getElementById('aerAudCount').textContent = `${fmtInt(rows.length)} auditoria(s)`; document.getElementById('aerEndAud').textContent = fmtInt(endAudTot); document.getElementById('aerEndPorRua').textContent = `${endPorRua.toFixed(1).replace('.', ',')} end./rua`; document.getElementById('aerSobrasFaltas').textContent = `${fmtInt(sobrasEndTot)} / ${fmtInt(faltasEndTot)}`; document.getElementById('aerPctMixEnd').textContent = `${(endDivTot > 0 ? (sobrasEndTot / endDivTot) * 100 : 0).toFixed(0)}% S / ${(endDivTot > 0 ? (faltasEndTot / endDivTot) * 100 : 0).toFixed(0)}% F`; document.getElementById('aerEndDiv').textContent = fmtInt(endDivTot); document.getElementById('aerAcuracidade').textContent = fmtPct(pctAc); document.getElementById('aerNaoConf').textContent = fmtPct(pctNConf);
+      const prodMap = buildCatalogoProdutosLookup(RAW.baseProdutos), allItens = extrairItensAereo(RAW.formAudAereo, RAW.itensAereo, prodMap);
+      const itensFiltrados = allItens.filter(item => { if (!matchesFilterVal(item.filial, fFilial)) return false; if (fStart && item.dtIso && item.dtIso < fStart) return false; if (fEnd && item.dtIso && item.dtIso > fEnd) return false; if (cf.ym && (!item.dtIso || item.dtIso.slice(0, 7) !== cf.ym)) return false; if (fTipo && item.tipo !== fTipo) return false; return !(fBusca && !`${item.endereco} ${item.codigo} ${item.produto} ${item.matricula}`.toLowerCase().includes(fBusca)); });
+      let vlrSobras = 0, vlrFaltas = 0, qtdItensTot = 0, vlrItensTot = 0, semCadastroCount = 0;
+      itensFiltrados.forEach(item => { qtdItensTot += item.quantidade; vlrItensTot += item.valorTotal; if (item.semCadastro) semCadastroCount += 1; if (item.tipo === 'SOBRA') vlrSobras += Math.abs(item.valorTotal); else if (item.tipo === 'FALTA') vlrFaltas += Math.abs(item.valorTotal); });
+      document.getElementById('aerSkusDiv').textContent = `${fmtInt(itensFiltrados.length)} linha(s)/SKU`; document.getElementById('aerVlrSobras').textContent = fmtBRL(vlrSobras); document.getElementById('aerVlrFaltas').textContent = fmtBRL(vlrFaltas); document.getElementById('aerImpactoBruto').textContent = fmtBRL(vlrSobras + vlrFaltas); document.getElementById('aerSaldoLiquido').textContent = fmtBRL(vlrSobras - vlrFaltas); document.getElementById('aerSemCadastro').textContent = fmtInt(semCadastroCount);
+      const cdList = Object.values(byCd).sort((a, b) => b.endAud - a.endAud);
+      document.getElementById('tblAerFiliais').innerHTML = cdList.map(c => { const nc = c.endAud > 0 ? (c.endDiv / c.endAud) * 100 : 0; const ac = Math.max(0, 100 - nc); const er = c.ruas > 0 ? (c.endAud / c.ruas).toFixed(1).replace('.', ',') : '0,0'; return `<tr><td>${c.cd}</td><td class="num">${fmtInt(c.auds)}</td><td class="num">${fmtInt(c.ruas)}</td><td class="num">${fmtInt(c.endAud)}</td><td class="num">${er}</td><td class="num">${fmtInt(c.sobras)} / ${fmtInt(c.faltas)}</td><td class="num">${fmtInt(c.endDiv)}</td><td class="num">${fmtPct(ac)}</td></tr>`; }).join('') || '<tr><td colspan="8" style="text-align:center;color:#6b7280;">Sem dados</td></tr>';
+      document.getElementById('tfootAerFiliais').innerHTML = `<tr><td>Total</td><td class="num">${fmtInt(rows.length)}</td><td class="num">${fmtInt(ruasTot)}</td><td class="num">${fmtInt(endAudTot)}</td><td class="num">${endPorRua.toFixed(1).replace('.', ',')}</td><td class="num">${fmtInt(sobrasEndTot)} / ${fmtInt(faltasEndTot)}</td><td class="num">${fmtInt(endDivTot)}</td><td class="num">${fmtPct(pctAc)}</td></tr>`;
+      document.getElementById('tblAerItens').innerHTML = itensFiltrados.map(item => `<tr><td>${fmtDateBR(item.dtIso)}</td><td>${item.filial}</td><td>${item.matricula}</td><td>${item.endereco}</td><td>${item.tipo === 'SOBRA' ? '<span class="badge-sobra">SOBRA</span>' : '<span class="badge-falta">FALTA</span>'}</td><td>${item.codigo}</td><td>${item.produto}${item.semCadastro ? '<span class="badge-sem-cad">SEM CADASTRO</span>' : ''}</td><td class="num">${fmtInt(item.quantidade)}</td><td class="num">${fmtBRL(item.custoUnitario)}</td><td class="num">${fmtBRL(item.valorTotal)}</td></tr>`).join('') || '<tr><td colspan="10" style="text-align:center;color:#6b7280;">Nenhum item divergente</td></tr>';
+      document.getElementById('tfootAerItens').innerHTML = `<tr><td colspan="7">Total</td><td class="num">${fmtInt(qtdItensTot)}</td><td></td><td class="num">${fmtBRL(vlrItensTot)}</td></tr>`;
+      const endOk = Math.max(0, endAudTot - endDivTot); document.getElementById('aerDonutTotal').textContent = 'Total: ' + fmtInt(endAudTot);
+      renderChart('chartAerResultado', { type: 'pie', data: { labels: ['Sem divergência', 'Com divergência'], datasets: [{ data: [endOk, endDivTot], backgroundColor: ['#0077c8', '#e11d24'], borderWidth: 1.5, borderColor: '#181b20' }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#d1d5db' } }, datalabels: { display: false } } } });
+      const sortedYms = [...allYmSet].sort(), multiYear = yearsSet.size > 1, labelsYm = sortedYms.map(ym => { const [y, m] = ym.split('-'); return multiYear ? `${MESES_CURTO[parseInt(m, 10) - 1]}/${y.slice(2)}` : MESES_PT[parseInt(m, 10) - 1]; }), palette = ['#0095ff', '#10b981', '#f59e0b', '#e11d24', '#a855f7'], cds = Object.keys(cdMonthMap).sort();
+      renderChart('chartAerLinhaAc', { type: 'line', data: { labels: labelsYm, datasets: cds.map((cd, i) => ({ label: cd, data: sortedYms.map(ym => { const cell = cdMonthMap[cd][ym]; return (!cell || !cell.endAud) ? null : Number((100 - (cell.endDiv / cell.endAud) * 100).toFixed(2)); }), borderColor: palette[i % palette.length], tension: 0.25, spanGaps: true, pointRadius: 4 })) }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#d1d5db' } }, datalabels: { display: false } } } });
+      renderChart('chartAerLinhaNConf', { type: 'line', data: { labels: labelsYm, datasets: cds.map((cd, i) => ({ label: cd, data: sortedYms.map(ym => { const cell = cdMonthMap[cd][ym]; return (!cell || !cell.endAud) ? null : Number(((cell.endDiv / cell.endAud) * 100).toFixed(2)); }), borderColor: palette[i % palette.length], tension: 0.25, spanGaps: true, pointRadius: 4 })) }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#d1d5db' } }, datalabels: { display: false } } } });
+      reapplyActiveSorts();
+    }
+
+    function resetRecFilters() { ['recFilial','recBloco','recTipoDiv','recBusca','recStart','recEnd'].forEach(id => document.getElementById(id).value = ''); renderRecebimento(); }
+    function renderRecebimento() {
+      const fFilial = document.getElementById('recFilial').value, fBloco = document.getElementById('recBloco').value, fTipo = document.getElementById('recTipoDiv').value, fBusca = normStr(document.getElementById('recBusca').value).toLowerCase(), fStart = document.getElementById('recStart').value, fEnd = document.getElementById('recEnd').value;
+      const rows = (RAW.baseAudRecebimento || []).filter(r => { if (!matchesFilterVal(getField(r, ['Filial:', 'Filial', 'Origem:', 'CD']), fFilial)) return false; const dt = parseDateISO(getField(r, ['Data da auditoria:', 'Carimbo de data/hora'])); if (fStart && dt && dt < fStart) return false; if (fEnd && dt && dt > fEnd) return false; if (!matchesFilterVal(getField(r, ['Bloco:', 'Bloco']), fBloco)) return false; if (fTipo && normStr(getField(r, ['Tipo de divergência:', 'Tipo de divergência'])) !== fTipo) return false; if (fBusca) { const hay = `${getField(r, ['Nome do fornecedor:', 'Fiscal da auditoria:', 'Número da doca:', 'Nome do conferente:', 'Origem:'])}`.toLowerCase(); if (!hay.includes(fBusca)) return false; } return true; });
+      let vlrCargaTot = 0, vlrDivTot = 0, comDiv = 0; const tipoMap = {}, fiscalMap = {}, fornMap = {}, confMap = {};
+      rows.forEach(r => { const origem = normStr(getField(r, ['Origem:', 'Filial:'])), bloco = normStr(getField(r, ['Bloco:'])), fiscal = normStr(getField(r, ['Fiscal da auditoria:'])) || 'Não informado', doca = normStr(getField(r, ['Número da doca:'])), tipoCarga = normStr(getField(r, ['Tipo de carga:'])), forn = normStr(getField(r, ['Nome do fornecedor:'])) || 'Não informado', tipoDiv = normStr(getField(r, ['Tipo de divergência:'])) || 'Sem divergência', vCarga = parseNum(getField(r, ['Valor total da carga:', 'Valor total da carga auditada:'])), vDiv = parseNum(getField(r, ['Valor da divergência:', 'Valor da divergência / Erros:'])), conf = normStr(getField(r, ['Nome do conferente:'])) || 'Não informado'; vlrCargaTot += vCarga; vlrDivTot += vDiv; if (vDiv > 0 || !tipoDiv.toUpperCase().includes('SEM')) comDiv += 1; tipoMap[tipoDiv] = (tipoMap[tipoDiv] || 0) + 1; fiscalMap[fiscal] = (fiscalMap[fiscal] || 0) + vDiv; if (!fornMap[forn]) fornMap[forn] = { nome: forn, cargas: 0, vCarga: 0, vDiv: 0 }; fornMap[forn].cargas += 1; fornMap[forn].vCarga += vCarga; fornMap[forn].vDiv += vDiv; if (!confMap[conf]) confMap[conf] = { nome: conf, cargas: 0, vCarga: 0, vDiv: 0 }; confMap[conf].cargas += 1; confMap[conf].vCarga += vCarga; confMap[conf].vDiv += vDiv; });
+      const pctDiv = vlrCargaTot > 0 ? (vlrDivTot / vlrCargaTot) * 100 : 0;
+      document.getElementById('recKpiCargas').textContent = fmtInt(rows.length); document.getElementById('recKpiComDiv').textContent = `${fmtInt(comDiv)} com divergência`; document.getElementById('recKpiVlrCarga').textContent = fmtBRL(vlrCargaTot); document.getElementById('recKpiVlrDiv').textContent = fmtBRL(vlrDivTot); document.getElementById('recKpiPctDiv').textContent = fmtPct(pctDiv); document.getElementById('recKpiAcFin').textContent = fmtPct(Math.max(0, 100 - pctDiv)); document.getElementById('recDonutTotal').textContent = 'Total: ' + fmtInt(rows.length);
+      renderChart('chartRecTipo', { type: 'doughnut', data: { labels: Object.keys(tipoMap), datasets: [{ data: Object.values(tipoMap), backgroundColor: ['#0077c8', '#e11d24', '#f59e0b', '#10b981', '#8b5cf6'], borderWidth: 1.5, borderColor: '#181b20' }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '54%', plugins: { legend: { position: 'bottom', labels: { color: '#d1d5db' } }, datalabels: { display: false } } } });
+      const fSorted = Object.entries(fiscalMap).sort((a, b) => b[1] - a[1]).slice(0, 10);
+      renderChart('chartRecFiscal', { type: 'bar', data: { labels: fSorted.map(x => x[0]), datasets: [{ data: fSorted.map(x => x[1]), backgroundColor: '#38bdf8', borderRadius: 4 }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, datalabels: barDataLabelsConfig('y', vlrDivTot, 'brl') } } });
+      const renderRank = (mapObj, tbodyId, tfootId) => { const list = Object.values(mapObj).sort((a, b) => b.vDiv - a.vDiv); document.getElementById(tbodyId).innerHTML = list.map(x => `<tr><td>${x.nome}</td><td class="num">${fmtInt(x.cargas)}</td><td class="num">${fmtBRL(x.vCarga)}</td><td class="num">${fmtBRL(x.vDiv)}</td><td class="num">${fmtPct(x.vCarga > 0 ? (x.vDiv / x.vCarga) * 100 : 0)}</td></tr>`).join('') || '<tr><td colspan="5" style="text-align:center;color:#6b7280;">Sem dados</td></tr>'; document.getElementById(tfootId).innerHTML = `<tr><td>Total</td><td class="num">${fmtInt(list.reduce((s, x) => s + x.cargas, 0))}</td><td class="num">${fmtBRL(list.reduce((s, x) => s + x.vCarga, 0))}</td><td class="num">${fmtBRL(list.reduce((s, x) => s + x.vDiv, 0))}</td><td class="num">${fmtPct(pctDiv)}</td></tr>`; };
+      renderRank(fornMap, 'tblRecForn', 'tfootRecForn'); renderRank(confMap, 'tblRecConf', 'tfootRecConf');
+      document.getElementById('tblRecDet').innerHTML = rows.map(r => { const dt = parseDateISO(getField(r, ['Data da auditoria:', 'Carimbo de data/hora'])), vCarga = parseNum(getField(r, ['Valor total da carga:', 'Valor total da carga auditada:'])), vDiv = parseNum(getField(r, ['Valor da divergência:', 'Valor da divergência / Erros:'])); return `<tr><td>${fmtDateBR(dt)}</td><td>${normStr(getField(r, ['Origem:', 'Filial:']))}</td><td>${normStr(getField(r, ['Bloco:']))}</td><td>${normStr(getField(r, ['Fiscal da auditoria:']))}</td><td>${normStr(getField(r, ['Número da doca:']))}</td><td>${normStr(getField(r, ['Tipo de carga:']))}</td><td>${normStr(getField(r, ['Nome do fornecedor:']))}</td><td>${normStr(getField(r, ['Tipo de divergência:']))}</td><td class="num">${fmtBRL(vCarga)}</td><td class="num">${fmtBRL(vDiv)}</td><td>${normStr(getField(r, ['Nome do conferente:']))}</td><td>${normStr(getField(r, ['Observações:']))}</td></tr>`; }).join('') || '<tr><td colspan="12" style="text-align:center;color:#6b7280;">Sem registros</td></tr>';
+      document.getElementById('tfootRecDet').innerHTML = `<tr><td colspan="8">Total</td><td class="num">${fmtBRL(vlrCargaTot)}</td><td class="num">${fmtBRL(vlrDivTot)}</td><td colspan="2"></td></tr>`;
+      reapplyActiveSorts();
+    }
+
+    function resetAleFilters() { ['aleFilial','aleBloco','aleDestino','aleBusca','aleStart','aleEnd'].forEach(id => document.getElementById(id).value = ''); renderAleatoria(); }
+    function renderAleatoria() {
+      const fFilial = document.getElementById('aleFilial').value, fBloco = document.getElementById('aleBloco').value, fDestino = document.getElementById('aleDestino').value, fBusca = normStr(document.getElementById('aleBusca').value).toLowerCase(), fStart = document.getElementById('aleStart').value, fEnd = document.getElementById('aleEnd').value;
+      const rows = (RAW.baseAudCargasAleatorias || []).filter(r => { if (!matchesFilterVal(getField(r, ['Filial:', 'Filial', 'Origem:', 'CD']), fFilial)) return false; const dt = parseDateISO(getField(r, ['Data da auditoria:', 'Carimbo de data/hora'])); if (fStart && dt && dt < fStart) return false; if (fEnd && dt && dt > fEnd) return false; if (!matchesFilterVal(getField(r, ['Bloco:', 'Bloco']), fBloco)) return false; if (fDestino && normStr(getField(r, ['Destino:', 'Destino'])) !== fDestino) return false; if (fBusca) { const hay = `${getField(r, ['Fiscal da auditoria:', 'Número do BDV:', 'Origem:', 'Observações da auditoria:'])}`.toLowerCase(); if (!hay.includes(fBusca)) return false; } return true; });
+      let volAudTot = 0, volDivTot = 0, vlrCargaTot = 0, vlrDivTot = 0; const blocoMap = {}, fiscalMap = {};
+      rows.forEach(r => { const bloco = normStr(getField(r, ['Bloco:'])) || 'Outros', fiscal = normStr(getField(r, ['Fiscal da auditoria:'])) || 'Não informado', vAud = parseNum(getField(r, ['Volumes auditados:'])), vDiv = parseNum(getField(r, ['Volumes com divergência:'])), cTot = parseNum(getField(r, ['Valor total da carga auditada:', 'Valor total da carga:'])), dTot = parseNum(getField(r, ['Valor da divergência / Erros:', 'Valor da divergência:'])); volAudTot += vAud; volDivTot += vDiv; vlrCargaTot += cTot; vlrDivTot += dTot; if (!blocoMap[bloco]) blocoMap[bloco] = { aud: 0, div: 0 }; blocoMap[bloco].aud += vAud; blocoMap[bloco].div += vDiv; fiscalMap[fiscal] = (fiscalMap[fiscal] || 0) + dTot; });
+      const volAcTot = Math.max(0, volAudTot - volDivTot), acVol = volAudTot > 0 ? Math.max(0, (volAcTot / volAudTot) * 100) : 100, acFin = vlrCargaTot > 0 ? Math.max(0, ((vlrCargaTot - vlrDivTot) / vlrCargaTot) * 100) : 100;
+      document.getElementById('aleKpiCargas').textContent = fmtInt(rows.length); document.getElementById('aleKpiVolAud').textContent = fmtInt(volAudTot); document.getElementById('aleKpiVolDiv').textContent = fmtInt(volDivTot); document.getElementById('aleKpiAcVol').textContent = fmtPct(acVol); document.getElementById('aleKpiVolAc').textContent = fmtInt(volAcTot); document.getElementById('aleKpiVlrCarga').textContent = fmtBRL(vlrCargaTot); document.getElementById('aleKpiVlrDiv').textContent = fmtBRL(vlrDivTot); document.getElementById('aleKpiAcFin').textContent = fmtPct(acFin);
+      const bKeys = Object.keys(blocoMap).sort();
+      renderChart('chartAleBloco', { type: 'bar', data: { labels: bKeys, datasets: [{ data: bKeys.map(k => blocoMap[k].aud > 0 ? Number((((blocoMap[k].aud - blocoMap[k].div) / blocoMap[k].aud) * 100).toFixed(2)) : 100), backgroundColor: '#10b981', borderRadius: 4 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, datalabels: barDataLabelsConfig('x', 0, 'pct') }, scales: { y: { min: 0, max: 112 } } } });
+      const fSorted = Object.entries(fiscalMap).sort((a, b) => b[1] - a[1]).slice(0, 10);
+      renderChart('chartAleFiscal', { type: 'bar', data: { labels: fSorted.map(x => x[0]), datasets: [{ data: fSorted.map(x => x[1]), backgroundColor: '#f59e0b', borderRadius: 4 }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, datalabels: barDataLabelsConfig('y', vlrDivTot, 'brl') } } });
+      document.getElementById('tblAleDet').innerHTML = rows.map(r => { const dt = parseDateISO(getField(r, ['Data da auditoria:', 'Carimbo de data/hora'])), vAud = parseNum(getField(r, ['Volumes auditados:'])), vDiv = parseNum(getField(r, ['Volumes com divergência:'])), vAc = Math.max(0, vAud - vDiv), ac = vAud > 0 ? (vAc / vAud) * 100 : 100; return `<tr><td>${fmtDateBR(dt)}</td><td>${normStr(getField(r, ['Origem:', 'Filial:']))}</td><td>${normStr(getField(r, ['Bloco:']))}</td><td>${normStr(getField(r, ['Destino:']))}</td><td>${normStr(getField(r, ['Fiscal da auditoria:']))}</td><td class="num">${fmtInt(vAud)}</td><td class="num">${fmtInt(vDiv)}</td><td class="num">${fmtInt(vAc)}</td><td class="num">${fmtPct(ac)}</td><td class="num">${fmtBRL(parseNum(getField(r, ['Valor total da carga auditada:', 'Valor total da carga:'])))}</td><td class="num">${fmtBRL(parseNum(getField(r, ['Valor da divergência / Erros:', 'Valor da divergência:'])))}</td><td>${normStr(getField(r, ['Número do BDV:']))}</td><td>${normStr(getField(r, ['Observações da auditoria:', 'Observações:']))}</td></tr>`; }).join('') || '<tr><td colspan="13" style="text-align:center;color:#6b7280;">Sem registros</td></tr>';
+      document.getElementById('tfootAleDet').innerHTML = `<tr><td colspan="5">Total</td><td class="num">${fmtInt(volAudTot)}</td><td class="num">${fmtInt(volDivTot)}</td><td class="num">${fmtInt(volAcTot)}</td><td class="num">${fmtPct(acVol)}</td><td class="num">${fmtBRL(vlrCargaTot)}</td><td class="num">${fmtBRL(vlrDivTot)}</td><td colspan="2"></td></tr>`;
+      reapplyActiveSorts();
+    }
+
+    function resetValFilters() { ['valFilial','valBloco','valVencido','valStart','valEnd'].forEach(id => document.getElementById(id).value = ''); renderValidade(); }
+    function renderValidade() {
+      const fFilial = document.getElementById('valFilial').value, fBloco = document.getElementById('valBloco').value, fVenc = document.getElementById('valVencido').value, fStart = document.getElementById('valStart').value, fEnd = document.getElementById('valEnd').value;
+      const rows = (RAW.baseAudValidade || []).filter(r => { if (!matchesFilterVal(getField(r, ['Bloco:', 'Bloco']), fBloco)) return false; const dt = parseDateISO(getField(r, ['Data da auditoria:', 'Carimbo de data/hora'])); if (fStart && dt && dt < fStart) return false; if (fEnd && dt && dt > fEnd) return false; if (!matchesFilterVal(getField(r, ['Filial:', 'Filial']), fFilial)) return false; const venc = normStr(getField(r, ['Encontrado produto vencido:'])).toUpperCase(); if (fVenc === 'SIM' && !venc.startsWith('S')) return false; if (fVenc === 'NÃO' && venc.startsWith('S')) return false; return true; });
+      let endAudTot = 0, endErrTot = 0, vlrVencTot = 0; const byFil = {};
+      rows.forEach(r => { const filial = normStr(getField(r, ['Filial:', 'Filial'])) || 'CD', eAud = parseNum(getField(r, ['Soma de endereços auditados referente a validade:'])), eErr = parseNum(getField(r, ['Soma de endereços com erro de validade:'])), vVenc = parseNum(getField(r, ['Valor dos produtos vencidos:'])); endAudTot += eAud; endErrTot += eErr; vlrVencTot += vVenc; if (!byFil[filial]) byFil[filial] = { aud: 0, err: 0, vlr: 0 }; byFil[filial].aud += eAud; byFil[filial].err += eErr; byFil[filial].vlr += vVenc; });
+      document.getElementById('valKpiAuds').textContent = fmtInt(rows.length); document.getElementById('valKpiEndAud').textContent = fmtInt(endAudTot); document.getElementById('valKpiEndErr').textContent = fmtInt(endErrTot); document.getElementById('valKpiVlrVenc').textContent = fmtBRL(vlrVencTot);
+      const fKeys = Object.keys(byFil).sort();
+      renderChart('chartValFilial', { type: 'bar', data: { labels: fKeys, datasets: [{ label: 'Auditados', data: fKeys.map(k => byFil[k].aud), backgroundColor: '#0077c8', borderRadius: 4 }, { label: 'Erro validade', data: fKeys.map(k => byFil[k].err), backgroundColor: '#f59e0b', borderRadius: 4 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#d1d5db' } }, datalabels: barDataLabelsConfig('x', endAudTot, 'int') } } });
+      renderChart('chartValValor', { type: 'bar', data: { labels: fKeys, datasets: [{ data: fKeys.map(k => byFil[k].vlr), backgroundColor: '#e11d24', borderRadius: 4 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, datalabels: barDataLabelsConfig('x', vlrVencTot, 'brl') } } });
+      document.getElementById('tblValDet').innerHTML = rows.map(r => { const dt = parseDateISO(getField(r, ['Data da auditoria:', 'Carimbo de data/hora'])); return `<tr><td>${fmtDateBR(dt)}</td><td>${normStr(getField(r, ['Filial:', 'Filial']))}</td><td class="num">${fmtInt(parseNum(getField(r, ['Soma de endereços auditados referente a validade:'])))}</td><td class="num">${fmtInt(parseNum(getField(r, ['Soma de endereços com erro de validade:'])))}</td><td>${normStr(getField(r, ['Encontrado produto vencido:'])) || '-'}</td><td class="num">${fmtBRL(parseNum(getField(r, ['Valor dos produtos vencidos:'])))}</td><td>${normStr(getField(r, ['Código dos produtos com divergência de validade e quantidade:']))}</td></tr>`; }).join('') || '<tr><td colspan="7" style="text-align:center;color:#6b7280;">Sem registros</td></tr>';
+      document.getElementById('tfootValDet').innerHTML = `<tr><td colspan="2">Total</td><td class="num">${fmtInt(endAudTot)}</td><td class="num">${fmtInt(endErrTot)}</td><td></td><td class="num">${fmtBRL(vlrVencTot)}</td><td></td></tr>`;
+      reapplyActiveSorts();
+    }
+
+    function resetGiroFilters() { ['giroFilial','giroBloco','giroOcorrencia','giroStart','giroEnd'].forEach(id => document.getElementById(id).value = ''); renderSemGiro(); }
+    function renderSemGiro() {
+      const fFilial = document.getElementById('giroFilial').value, fBloco = document.getElementById('giroBloco').value, fOc = document.getElementById('giroOcorrencia').value, fStart = document.getElementById('giroStart').value, fEnd = document.getElementById('giroEnd').value;
+      const rows = (RAW.baseSemGiro90d || []).filter(r => { if (!matchesFilterVal(getField(r, ['Bloco:', 'Bloco']), fBloco)) return false; const dt = parseDateISO(getField(r, ['Data da auditoria:', 'Carimbo de data/hora'])); if (fStart && dt && dt < fStart) return false; if (fEnd && dt && dt > fEnd) return false; if (!matchesFilterVal(getField(r, ['Filial:', 'Filial']), fFilial)) return false; return !(fOc && normStr(getField(r, ['Tipo de ocorrência:', 'Tipo de ocorrência'])) !== fOc); });
+      let endAudTot = 0, endDivTot = 0; const byFil = {};
+      rows.forEach(r => { const filial = normStr(getField(r, ['Filial:', 'Filial'])) || 'CD', eAud = parseNum(getField(r, ['Soma de endereços auditados:'])), eDiv = parseNum(getField(r, ['Soma de endereços com divergências:'])); endAudTot += eAud; endDivTot += eDiv; byFil[filial] = (byFil[filial] || 0) + eDiv; });
+      document.getElementById('giroKpiAuds').textContent = fmtInt(rows.length); document.getElementById('giroKpiEndAud').textContent = fmtInt(endAudTot); document.getElementById('giroKpiEndDiv').textContent = fmtInt(endDivTot);
+      const fKeys = Object.keys(byFil).sort();
+      renderChart('chartGiroFilial', { type: 'bar', data: { labels: fKeys, datasets: [{ data: fKeys.map(k => byFil[k]), backgroundColor: '#38bdf8', borderRadius: 4 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, datalabels: barDataLabelsConfig('x', endDivTot, 'int') } } });
+      document.getElementById('tblGiroDet').innerHTML = rows.map(r => { const dt = parseDateISO(getField(r, ['Data da auditoria:', 'Carimbo de data/hora'])); return `<tr><td>${fmtDateBR(dt)}</td><td>${normStr(getField(r, ['Filial:', 'Filial']))}</td><td>${normStr(getField(r, ['Tipo de ocorrência:', 'Tipo de ocorrência']))}</td><td class="num">${fmtInt(parseNum(getField(r, ['Soma de endereços auditados:'])))}</td><td class="num">${fmtInt(parseNum(getField(r, ['Soma de endereços com divergências:'])))}</td><td>${normStr(getField(r, ['Código dos produtos e quantidade:']))}</td></tr>`; }).join('') || '<tr><td colspan="6" style="text-align:center;color:#6b7280;">Sem registros</td></tr>';
+      document.getElementById('tfootGiroDet').innerHTML = `<tr><td colspan="3">Total</td><td class="num">${fmtInt(endAudTot)}</td><td class="num">${fmtInt(endDivTot)}</td><td></td></tr>`;
+      reapplyActiveSorts();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initFilters();
+      initSortableTables();
+      loadAllData(false);
+    });
+  </script>
+</body>
+</html>
